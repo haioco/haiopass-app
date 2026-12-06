@@ -94,7 +94,7 @@ Gate run on a **local** Android 7.0 (API 24) x86_64 emulator (the same
 `haio/android-emulator:api24` image the cloud fleet uses; the cloud device
 `and7` on this image failed to boot and timed out, so the image was run locally
 with KVM). App `4.0.2` (`versionCode 15`, `minSdk 24`),
-APK SHA-256 `f6a15be2b56630b34f487b7e2dee0702ab5882ca70463a08e06fc15120e8c67d`.
+APK SHA-256 `0412bfc6a1e0c488f09f828783303728394be02494d7b9285e48dd8b970968d6`.
 
 Verified on API 24:
 
