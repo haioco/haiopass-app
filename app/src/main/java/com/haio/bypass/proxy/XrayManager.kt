@@ -12,7 +12,6 @@ import kotlinx.coroutines.*
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
-import java.util.concurrent.TimeUnit
 import java.nio.ByteBuffer
 
 class XrayManager(private val context: Context, private val vpnService: VpnService) : ProxyCore {
@@ -70,7 +69,7 @@ class XrayManager(private val context: Context, private val vpnService: VpnServi
         }
 
         return try {
-            val linkerPath = getLinker64Path()
+            val linkerPath = NativeAbi.linkerPath()
             val command = mutableListOf(
                 linkerPath,
                 binary.absolutePath,
@@ -146,24 +145,7 @@ class XrayManager(private val context: Context, private val vpnService: VpnServi
 
     private fun killProcess(process: Process?) {
         if (process == null) return
-        try {
-            process.destroy()
-        } catch (_: Exception) {
-        }
-        try {
-            if (!process.waitFor(2_000, TimeUnit.MILLISECONDS)) {
-                Log.w(TAG, "process didn't exit on SIGTERM, sending SIGKILL")
-                process.destroyForcibly()
-                process.waitFor(2_000, TimeUnit.MILLISECONDS)
-            }
-        } catch (e: InterruptedException) {
-            Thread.currentThread().interrupt()
-            try { process.destroyForcibly() } catch (_: Exception) {
-            }
-        } catch (_: Exception) {
-            try { process.destroyForcibly() } catch (_: Exception) {
-            }
-        }
+        ProcessCompat.destroy(process)
     }
 
     override fun isRunning(): Boolean {
@@ -218,7 +200,7 @@ class XrayManager(private val context: Context, private val vpnService: VpnServi
     }
 
     private fun extractBinary(): File? {
-        val assetName = "xray_arm64_v8a"
+        val assetName = NativeAbi.asset("xray")
         val targetFile = File(workDir, "xray")
 
         val expectedSize = try {
@@ -266,7 +248,7 @@ class XrayManager(private val context: Context, private val vpnService: VpnServi
             val serverSocket = LocalServerSocket(socketName)
             Log.i(TAG, "Created server socket: $socketName")
 
-            val linkerPath = getLinker64Path()
+            val linkerPath = NativeAbi.linkerPath()
             val command = mutableListOf(
                 linkerPath,
                 wrapper.absolutePath,
@@ -359,7 +341,7 @@ class XrayManager(private val context: Context, private val vpnService: VpnServi
     }
 
     private fun extractWrapperBinary(): File? {
-        val assetName = "tun_wrapper_arm64_v8a"
+        val assetName = NativeAbi.asset("tun_wrapper")
         val targetFile = File(workDir, "tun_wrapper")
 
         val expectedSize = try {
@@ -389,7 +371,7 @@ class XrayManager(private val context: Context, private val vpnService: VpnServi
     }
 
     private fun extractTun2SocksBinary(): File? {
-        val assetName = "tun2socks_arm64_v8a"
+        val assetName = NativeAbi.asset("tun2socks")
         val targetFile = File(workDir, "tun2socks")
 
         val expectedSize = try {
@@ -545,11 +527,6 @@ class XrayManager(private val context: Context, private val vpnService: VpnServi
         }
     }
 
-    private fun getLinker64Path(): String {
-        val apex = "/apex/com.android.runtime/bin/linker64"
-        val system = "/system/bin/linker64"
-        return if (File(apex).exists()) apex else system
-    }
 
     companion object {
         private const val TAG = "XrayManager"

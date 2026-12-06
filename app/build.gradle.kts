@@ -4,6 +4,13 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+// Native cores are per-ABI and huge, so they live under src/native/<abi> and only
+// the selected architecture is packaged. Default is the 64-bit build; pass
+// -Pabi=armeabi-v7a (or HAIO_ABI=armeabi-v7a to build.sh) for the legacy 32-bit
+// APK that supports Android 7 (API 24) devices such as the Galaxy A5 2016.
+val targetAbi: String = (findProperty("abi") as String?) ?: "arm64-v8a"
+val isLegacyAbi = targetAbi == "armeabi-v7a"
+
 android {
     namespace = "com.haio.bypass"
     compileSdk = 34
@@ -12,24 +19,32 @@ android {
 
     defaultConfig {
         applicationId = "com.haio.bypass"
-        minSdk = 26
+        minSdk = 24
         targetSdk = 34
-        versionCode = 14
-        versionName = "4.0.1"
+        versionCode = 15
+        versionName = "4.0.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
         }
         ndk {
-            abiFilters += "arm64-v8a"
+            abiFilters += targetAbi
         }
+        buildConfigField("String", "NATIVE_ABI", "\"$targetAbi\"")
 
         buildConfigField(
             "String",
             "HAIO_PORTAL_BASE_URL",
             "\"https://portal.haio.ir/api/v1/\""
         )
+    }
+
+    sourceSets {
+        getByName("main") {
+            // Only the selected architecture's cores are packaged (see targetAbi).
+            assets.srcDirs("src/native/$targetAbi")
+        }
     }
 
     signingConfigs {
@@ -59,6 +74,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+        // java.time is used by account/portal code and needs backporting below API 26.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     kotlinOptions {
@@ -82,6 +99,8 @@ android {
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
+
     implementation(libs.core.ktx)
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.viewmodel)

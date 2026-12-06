@@ -1,5 +1,6 @@
 package com.haio.bypass.service
 
+import androidx.core.content.ContextCompat
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -19,7 +20,7 @@ class BootReceiver : BroadcastReceiver() {
         if (configManager.getConfig().autostart) {
             Log.i(TAG, "Auto-starting VPN on boot")
             val serviceIntent = Intent(context, HaioVpnService::class.java)
-            context.startForegroundService(serviceIntent)
+            ContextCompat.startForegroundService(context, serviceIntent)
         }
     }
 

@@ -3,18 +3,25 @@ package main
 import (
 	"log"
 	"os"
+	"runtime"
 	"syscall"
 
 	"golang.org/x/sys/unix"
 )
 
-func getLinker64Path() string {
-	apex := "/apex/com.android.runtime/bin/linker64"
-	system := "/system/bin/linker64"
-	if _, err := os.Stat(apex); err == nil {
-		return apex
+// getLinkerPath returns the dynamic linker that must be exec'd so the target
+// binary gets its own process image. 64-bit Android uses linker64 (APEX on
+// Android 10+, /system/bin on Android 9), 32-bit Android uses /system/bin/linker.
+func getLinkerPath() string {
+	if runtime.GOARCH == "arm64" {
+		apex := "/apex/com.android.runtime/bin/linker64"
+		system := "/system/bin/linker64"
+		if _, err := os.Stat(apex); err == nil {
+			return apex
+		}
+		return system
 	}
-	return system
+	return "/system/bin/linker"
 }
 
 func main() {
@@ -45,7 +52,7 @@ func main() {
 		unix.Close(fd)
 	}
 
-	linkerPath := getLinker64Path()
+	linkerPath := getLinkerPath()
 	log.Printf("tun_wrapper: executing tun2socks via %s", linkerPath)
 	linkerArgs := append([]string{linkerPath, tun2socksPath}, tun2socksArgs[1:]...)
 	if err := syscall.Exec(linkerPath, linkerArgs, os.Environ()); err != nil {

@@ -79,21 +79,31 @@ class HaioVpnService : VpnService() {
                 proxyManager?.start(vpnFd, trojanConfig)
             } catch (e: ProxyManager.ProxyStartException) {
                 Log.e(TAG, "Proxy failed to start: ${e.message}")
-                stopVpn()
-                stopForegroundCompat()
-                stopSelf()
+                safeTeardown()
             } catch (t: Throwable) {
                 // Catch Throwable, not just Exception: missing API classes surface
                 // as NoClassDefFoundError on older Android versions and must not
                 // crash the app.
                 Log.e(TAG, "Unexpected error starting proxy", t)
-                stopVpn()
-                stopForegroundCompat()
-                stopSelf()
+                safeTeardown()
             }
         }
 
         return START_STICKY
+    }
+
+    /** Teardown that can never throw: a second failure here would kill the process. */
+    private fun safeTeardown() {
+        try {
+            stopVpn()
+        } catch (t: Throwable) {
+            Log.e(TAG, "Error while stopping VPN after failure", t)
+        }
+        try {
+            stopForegroundCompat()
+        } catch (_: Throwable) {
+        }
+        stopSelf()
     }
 
     private fun startForegroundCompat() {
@@ -150,8 +160,8 @@ class HaioVpnService : VpnService() {
 
         try {
             proxyManager?.cleanup()
-        } catch (e: Exception) {
-            Log.e(TAG, "Error cleaning up proxy manager", e)
+        } catch (t: Throwable) {
+            Log.e(TAG, "Error cleaning up proxy manager", t)
         }
         proxyManager = null
 

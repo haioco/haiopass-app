@@ -11,7 +11,7 @@ import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.security.spec.ECGenParameterSpec
 import java.security.spec.PKCS8EncodedKeySpec
-import java.util.Base64
+import android.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
@@ -85,14 +85,14 @@ object DeviceCrypto {
         }
         val ciphertext = cipher.doFinal(privateKeyPkcs8)
         return EncryptedPayload(
-            ciphertextBase64 = Base64.getEncoder().encodeToString(ciphertext),
-            ivBase64 = Base64.getEncoder().encodeToString(iv)
+            ciphertextBase64 = Base64.encodeToString(ciphertext, Base64.NO_WRAP),
+            ivBase64 = Base64.encodeToString(iv, Base64.NO_WRAP)
         )
     }
 
     fun decrypt(payload: EncryptedPayload, wrappingKey: SecretKey): ByteArray {
-        val ciphertext = Base64.getDecoder().decode(payload.ciphertextBase64)
-        val iv = Base64.getDecoder().decode(payload.ivBase64)
+        val ciphertext = Base64.decode(payload.ciphertextBase64, Base64.NO_WRAP)
+        val iv = Base64.decode(payload.ivBase64, Base64.NO_WRAP)
         val cipher = Cipher.getInstance(AES_TRANSFORMATION)
         cipher.init(Cipher.DECRYPT_MODE, wrappingKey, GCMParameterSpec(GCM_TAG_BITS, iv))
         return cipher.doFinal(ciphertext)
@@ -152,7 +152,7 @@ object DeviceCrypto {
     }.getOrDefault(false)
 
     fun encodePem(label: String, der: ByteArray): String {
-        val base64 = Base64.getEncoder().encodeToString(der)
+        val base64 = Base64.encodeToString(der, Base64.NO_WRAP)
         val body = base64.chunked(64).joinToString("\n")
         return "-----BEGIN $label-----\n$body\n-----END $label-----\n"
     }
@@ -163,6 +163,6 @@ object DeviceCrypto {
             .lineSequence()
             .filterNot { it.startsWith("-----") || it.isBlank() }
             .joinToString("")
-        return Base64.getDecoder().decode(body)
+        return Base64.decode(body, Base64.NO_WRAP)
     }
 }

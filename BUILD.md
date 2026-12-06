@@ -103,19 +103,33 @@ HaioBypass-android/
 ├── app/
 │   ├── build.gradle.kts              # App module config
 │   ├── proguard-rules.pro            # R8 minification rules
-│   └── src/main/
-│       ├── AndroidManifest.xml
-│       ├── java/com/haio/bypass/
-│       │   ├── config/               # Config persistence + Trojan URL parser
-│       │   ├── domain/               # Domain fetch, store, router
-│       │   ├── proxy/                # sing-box config, process manager
-│       │   ├── service/              # VPN service, notifications, boot
-│       │   └── ui/                   # Compose UI screens + theme
-│       └── res/
-│           └── raw/
-│               ├── sing_box_arm64_v8a     # sing-box binary (ARM64)
-│               └── sing_box_armeabi_v7a   # sing-box binary (ARM32)
+│   ├── src/main/
+│   │   ├── AndroidManifest.xml
+│   │   ├── java/com/haio/bypass/
+│   │   │   ├── config/               # Config persistence + Trojan URL parser
+│   │   │   ├── domain/               # Domain fetch, store, router
+│   │   │   ├── proxy/                # sing-box config, process manager
+│   │   │   ├── service/              # VPN service, notifications, boot
+│   │   │   └── ui/                   # Compose UI screens + theme
+│   │   └── res/
+│   └── src/native/                   # per-ABI cores, packaged as assets
+│       ├── arm64-v8a/                # default APK (arm64-v8a)
+│       │   ├── xray_arm64_v8a
+│       │   ├── tun2socks_arm64_v8a
+│       │   ├── tun_wrapper_arm64_v8a
+│       │   └── sing_box_arm64_v8a
+│       └── armeabi-v7a/              # legacy APK (-Pabi=armeabi-v7a)
+│           ├── xray_armeabi_v7a
+│           ├── tun2socks_armeabi_v7a
+│           ├── tun_wrapper_armeabi_v7a
+│           └── sing_box_armeabi_v7a
 ```
+
+## Legacy 32-bit / Android 7 build
+
+`./build.sh release armeabi-v7a` builds the second variant that runs on 32-bit
+Android 7 devices (Galaxy A5 2016 and similar). See `docs/LEGACY-ARMV7.md` for
+the ABI switch, core provenance and cloud-test limits.
 
 ## Troubleshooting
 

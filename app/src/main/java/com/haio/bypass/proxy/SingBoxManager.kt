@@ -21,12 +21,11 @@ import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
 import java.security.MessageDigest
-import java.util.concurrent.TimeUnit
 
 /**
  * sing-box 1.14.4 core for device-locked HaioGate credentials.
  *
- * The binary is shipped as `assets/sing_box_arm64_v8a` and extracted to
+ * The binary is shipped as `assets/sing_box_<abi>` ([NativeAbi]) and extracted to
  * `codeCacheDir/singbox` (0700) before launch, exactly like Xray. sing-box
  * exposes a local SOCKS inbound; tun2socks is started with the same wrapper
  * and FD-passing path used by [XrayManager].
@@ -88,7 +87,7 @@ class SingBoxManager(
 
         return try {
             val command = mutableListOf(
-                getLinker64Path(),
+                NativeAbi.linkerPath(),
                 binary.absolutePath,
                 "run",
                 "-c",
@@ -161,21 +160,7 @@ class SingBoxManager(
 
     private fun killProcess(process: Process?) {
         if (process == null) return
-        try {
-            process.destroy()
-        } catch (_: Exception) {
-        }
-        try {
-            if (!process.waitFor(2_000, TimeUnit.MILLISECONDS)) {
-                process.destroyForcibly()
-                process.waitFor(2_000, TimeUnit.MILLISECONDS)
-            }
-        } catch (_: InterruptedException) {
-            Thread.currentThread().interrupt()
-            runCatching { process.destroyForcibly() }
-        } catch (_: Exception) {
-            runCatching { process.destroyForcibly() }
-        }
+        ProcessCompat.destroy(process)
     }
 
     private suspend fun waitForSocksPort(port: Int, timeoutMs: Long): Boolean {
@@ -223,7 +208,7 @@ class SingBoxManager(
     // ── Binary extraction (verified against the pinned upstream artifact) ──
 
     private fun extractBinary(): File? {
-        val assetName = "sing_box_arm64_v8a"
+        val assetName = NativeAbi.asset("sing_box")
         val targetFile = File(workDir, "sing-box")
 
         if (targetFile.exists() && targetFile.length() == ASSET_EXPECTED_SIZE) {
@@ -265,11 +250,11 @@ class SingBoxManager(
     override suspend fun startTun2Socks(tunFd: Int, socksPort: Int): Boolean {
         preProtectSingBoxSockets()
 
-        val wrapper = extractAuxBinary("tun_wrapper_arm64_v8a", "tun_wrapper") ?: run {
+        val wrapper = extractAuxBinary(NativeAbi.asset("tun_wrapper"), "tun_wrapper") ?: run {
             Log.e(TAG, "tun_wrapper binary extraction failed")
             return false
         }
-        val tun2socks = extractAuxBinary("tun2socks_arm64_v8a", "tun2socks") ?: run {
+        val tun2socks = extractAuxBinary(NativeAbi.asset("tun2socks"), "tun2socks") ?: run {
             Log.e(TAG, "tun2socks binary extraction failed")
             return false
         }
@@ -278,7 +263,7 @@ class SingBoxManager(
             val socketName = "haio_singbox_tun_fd_socket"
             val serverSocket = LocalServerSocket(socketName)
             val command = mutableListOf(
-                getLinker64Path(),
+                NativeAbi.linkerPath(),
                 wrapper.absolutePath,
                 socketName,
                 tun2socks.absolutePath,
@@ -465,18 +450,24 @@ class SingBoxManager(
         }
     }
 
-    private fun getLinker64Path(): String {
-        val apex = "/apex/com.android.runtime/bin/linker64"
-        return if (File(apex).exists()) apex else "/system/bin/linker64"
-    }
 
     companion object {
         private const val TAG = "SingBoxManager"
 
         /** Pinned sing-box 1.14.4 android-arm64 binary from the Phase 0 spike. */
-        const val ASSET_SHA256 =
+        const val ASSET_SHA256_ARM64 =
             "2ce1c1c2a265e7be21ffa7aaf2b58619986629e9caecfc2d3f80ef4d25b7f965"
-        const val ASSET_EXPECTED_SIZE = 82_765_688L
+        const val ASSET_EXPECTED_SIZE_ARM64 = 82_765_688L
+
+        /** Pinned sing-box 1.14.4 android-arm (armeabi-v7a) build for the legacy variant. */
+        const val ASSET_SHA256_ARMV7 =
+            "92cc0d09897af31e574a17057ba73efdb6626241d876572acb8af2ea552f0ce4"
+        const val ASSET_EXPECTED_SIZE_ARMV7 = 76_847_276L
+
+        val ASSET_SHA256: String
+            get() = if (NativeAbi.is64Bit) ASSET_SHA256_ARM64 else ASSET_SHA256_ARMV7
+        val ASSET_EXPECTED_SIZE: Long
+            get() = if (NativeAbi.is64Bit) ASSET_EXPECTED_SIZE_ARM64 else ASSET_EXPECTED_SIZE_ARMV7
 
         private const val WATCHDOG_INTERVAL = 10_000L
         private const val SOCKS_READY_TIMEOUT_MS = 5_000L

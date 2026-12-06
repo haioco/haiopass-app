@@ -1,5 +1,6 @@
 package com.haio.bypass.ui
 
+import androidx.core.content.ContextCompat
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.slideInHorizontally
@@ -66,6 +67,7 @@ import com.haio.bypass.ui.screens.WelcomeScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import com.haio.bypass.proxy.NativeAbi
 
 sealed class Screen(val route: String, val title: String) {
     data object Main : Screen("main", "خانه")
@@ -244,6 +246,17 @@ fun HaioBypassApp(
         LaunchedEffect(externalMsg) {
             val msg = externalMsg ?: return@LaunchedEffect
             snackbarHostState.showSnackbar(msg)
+        }
+
+        // A sideloaded APK for the wrong CPU architecture installs fine (the cores
+        // are assets), but can never start the tunnel. Say so instead of failing
+        // later with a generic "proxy failed to start".
+        LaunchedEffect(Unit) {
+            if (!NativeAbi.isSupportedDevice) {
+                snackbarHostState.showSnackbar(
+                    "این نسخه با پردازندهٔ گوشی سازگار نیست؛ نسخهٔ مناسب را نصب کنید"
+                )
+            }
         }
 
         val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
@@ -501,7 +514,7 @@ fun HaioBypassApp(
                                     requestVpnPermission { granted ->
                                         if (granted) {
                                             val serviceIntent = Intent(context, HaioVpnService::class.java)
-                                            context.startForegroundService(serviceIntent)
+                                            ContextCompat.startForegroundService(context, serviceIntent)
                                         }
                                     }
                                 } else {

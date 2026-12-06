@@ -17,10 +17,19 @@ export SDK_ROOT="$ANDROID_HOME"
 export GRADLE_OPTS="${GRADLE_OPTS:--Xmx2048m -Dfile.encoding=UTF-8}"
 
 BUILD_TYPE="${1:-debug}"
+# Native ABI: arm64-v8a (default) or armeabi-v7a for the legacy 32-bit APK
+# that runs on Android 7 / 32-bit devices (e.g. Galaxy A5 2016).
+ABI="${2:-${HAIO_ABI:-arm64-v8a}}"
+case "$ABI" in
+    arm64-v8a)   ABI_SUFFIX="arm64_v8a" ;;
+    armeabi-v7a) ABI_SUFFIX="armeabi_v7a" ;;
+    *) echo "ERROR: unsupported ABI '$ABI' (use arm64-v8a or armeabi-v7a)"; exit 1 ;;
+esac
 
 echo "========================================="
 echo " HaioBypass Android Build"
 echo " Build type: $BUILD_TYPE"
+echo " ABI: $ABI"
 echo " SDK: $ANDROID_HOME"
 echo "========================================="
 
@@ -38,8 +47,8 @@ fi
 
 # Pre-patch tun2socks ELF header at build time (ET_EXEC -> ET_DYN, TLS alignment)
 # This avoids runtime patching on the device which triggers Android 14+ W^X enforcement.
-ASSETS_DIR="app/src/main/assets"
-TUN2SOCKS_SRC="$ASSETS_DIR/tun2socks_arm64_v8a"
+ASSETS_DIR="app/src/native/$ABI"
+TUN2SOCKS_SRC="$ASSETS_DIR/tun2socks_$ABI_SUFFIX"
 if [ -f "$TUN2SOCKS_SRC" ]; then
     echo "Pre-patching tun2socks ELF header..."
     python3 - "$TUN2SOCKS_SRC" <<'PYEOF'
@@ -56,19 +65,30 @@ if e_type == 2:
     struct.pack_into("<H", data, 16, 3)
     print("  -> Patched to ET_DYN (3)")
 
-# Walk program headers to find PT_TLS and patch p_align
-e_phoff = struct.unpack_from("<Q", data, 32)[0]
-e_phentsize = struct.unpack_from("<H", data, 54)[0]
-e_phnum = struct.unpack_from("<H", data, 56)[0]
+# Walk program headers to find PT_TLS and patch p_align.
+# ELF32 (armeabi-v7a) and ELF64 use different header layouts.
+is64 = data[4] == 2
+if is64:
+    e_phoff = struct.unpack_from("<Q", data, 32)[0]
+    e_phentsize = struct.unpack_from("<H", data, 54)[0]
+    e_phnum = struct.unpack_from("<H", data, 56)[0]
+    align_off = 48
+    align_fmt = "<Q"
+else:
+    e_phoff = struct.unpack_from("<I", data, 28)[0]
+    e_phentsize = struct.unpack_from("<H", data, 42)[0]
+    e_phnum = struct.unpack_from("<H", data, 44)[0]
+    align_off = 28
+    align_fmt = "<I"
 PT_TLS = 7
 MIN_TLS_ALIGN = 64
 for i in range(e_phnum):
     off = e_phoff + i * e_phentsize
     p_type = struct.unpack_from("<I", data, off)[0]
     if p_type == PT_TLS:
-        p_align = struct.unpack_from("<Q", data, off + 48)[0]
+        p_align = struct.unpack_from(align_fmt, data, off + align_off)[0]
         if p_align < MIN_TLS_ALIGN:
-            struct.pack_into("<Q", data, off + 48, MIN_TLS_ALIGN)
+            struct.pack_into(align_fmt, data, off + align_off, MIN_TLS_ALIGN)
             print(f"  -> Patched PT_TLS p_align: {p_align} -> {MIN_TLS_ALIGN}")
         break
 
@@ -77,23 +97,28 @@ with open(path, "wb") as f:
 print("  ELF patching complete.")
 PYEOF
 else
-    echo "WARNING: tun2socks_arm64_v8a not found in assets, skipping ELF pre-patch"
+    echo "WARNING: tun2socks_$ABI_SUFFIX not found in assets, skipping ELF pre-patch"
 fi
 
 # Build
 if [ "$BUILD_TYPE" = "release" ]; then
     echo "Building release APK..."
-    ./gradlew assembleRelease --no-daemon
+    ./gradlew assembleRelease --no-daemon -Pabi="$ABI"
     APK_DIR="app/build/outputs/apk/release"
     APK_NAME="app-release.apk"
 else
     echo "Building debug APK..."
-    ./gradlew assembleDebug --no-daemon
+    ./gradlew assembleDebug --no-daemon -Pabi="$ABI"
     APK_DIR="app/build/outputs/apk/debug"
     APK_NAME="app-debug.apk"
 fi
 
 APK_PATH="$APK_DIR/$APK_NAME"
+# Keep a per-ABI copy so the arm64 and legacy builds do not overwrite each other.
+ABI_APK_PATH="$APK_DIR/${APK_NAME%.apk}-$ABI.apk"
+if [ -f "$APK_PATH" ]; then
+    cp -f "$APK_PATH" "$ABI_APK_PATH"
+fi
 
 if [ -f "$APK_PATH" ]; then
     SIZE=$(du -h "$APK_PATH" | cut -f1)
@@ -101,6 +126,7 @@ if [ -f "$APK_PATH" ]; then
     echo "========================================="
     echo " BUILD SUCCESSFUL"
     echo " APK: $APK_PATH ($SIZE)"
+    echo " ABI copy: $ABI_APK_PATH"
     echo "========================================="
     echo ""
     echo "To install on a connected device:"

@@ -1,5 +1,6 @@
 package com.haio.bypass.ui.screens
 
+import androidx.core.content.ContextCompat
 import android.content.Intent
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
@@ -408,7 +409,8 @@ fun JoinScreen(
                                         )
                                         delay(500)
                                     }
-                                    context.startForegroundService(
+                                    ContextCompat.startForegroundService(
+                                        context,
                                         Intent(context, HaioVpnService::class.java)
                                     )
                                     onConnected()

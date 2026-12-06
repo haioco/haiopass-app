@@ -39,13 +39,17 @@ jobs:
       - name: Grant Execute Permission to Gradlew
         run: chmod +x gradlew build.sh
 
-      - name: Build with Gradle
-        run: ./build.sh release
+      - name: Build with Gradle (arm64 default + armeabi-v7a legacy)
+        run: |
+          ./build.sh release
+          ./build.sh release armeabi-v7a
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
         with:
-          files: app/build/outputs/apk/release/app-release.apk
+          files: |
+            app/build/outputs/apk/release/app-release-arm64-v8a.apk
+            app/build/outputs/apk/release/app-release-armeabi-v7a.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
