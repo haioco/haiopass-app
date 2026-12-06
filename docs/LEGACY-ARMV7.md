@@ -118,6 +118,12 @@ Verified on API 24:
 - proxy start failure is handled cleanly: `Proxy failed to start: xray failed to
   start`, UI returns to «قطع شده», process stays alive
 
+The wrong-architecture guard was checked on the same API 24 emulator: the
+`arm64-v8a` APK installs (its natives live in `assets/`, not `lib/`) and on
+launch shows «این نسخه با پردازندهٔ گوشی سازگار نیست؛ نسخهٔ مناسب را نصب کنید»
+with no crash, so a 32-bit phone user who downloaded the 64-bit file is told to
+switch instead of failing later during connect.
+
 First run on API 24 exposed a **real crash**, now fixed: `XrayManager.killProcess`
 and `SingBoxManager.killProcess` used `Process.waitFor(long, TimeUnit)` and
 `destroyForcibly()`, both API 26+. On API 24 that is `NoSuchMethodError` (an
