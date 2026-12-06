@@ -114,8 +114,11 @@ else
 fi
 
 APK_PATH="$APK_DIR/$APK_NAME"
-# Keep a per-ABI copy so the arm64 and legacy builds do not overwrite each other.
-ABI_APK_PATH="$APK_DIR/${APK_NAME%.apk}-$ABI.apk"
+# Keep a per-ABI copy outside the variant output dir: AGP wipes $APK_DIR on every
+# assemble, so a copy inside it is deleted by the next variant's build.
+ABI_APK_DIR="$APK_DIR/../abi/$ABI"
+mkdir -p "$ABI_APK_DIR"
+ABI_APK_PATH="$ABI_APK_DIR/${APK_NAME%.apk}-$ABI.apk"
 if [ -f "$APK_PATH" ]; then
     cp -f "$APK_PATH" "$ABI_APK_PATH"
 fi

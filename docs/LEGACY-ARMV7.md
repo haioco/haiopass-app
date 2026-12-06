@@ -88,13 +88,24 @@ Compose UI, VpnService start/stop, foreground notification, desugaring and
 service lifecycle — but the ARM cores themselves fail with
 `exec format error`. Full tunnel verification needs the physical phone.
 
+As of 2026-12 the API 24 cloud image could not be used at all: device `and7`
+(`80c08d51-0c93-4c4f-b486-6d6543d69a6a`) stayed in `booting` and timed out after
+30 minutes twice, and every `adb` call answered `device offline`. Uploading the
+APK to the device also failed because `portal.haio.ir` rejects
+`/api/v1/android-cloud/devices/<id>/apk-stage/<upload>/` chunk POSTs with
+HTTP 403 `x-haio-waf: blocked` even though the path is in the `apk_uploads`
+traffic class, so `apk_path` (remote MCP) and staging are both unavailable.
+The gate therefore runs against the same image locally under Docker + KVM.
+
 ## 4.0.2 verification note
 
 Gate run on a **local** Android 7.0 (API 24) x86_64 emulator (the same
 `haio/android-emulator:api24` image the cloud fleet uses; the cloud device
 `and7` on this image failed to boot and timed out, so the image was run locally
 with KVM). App `4.0.2` (`versionCode 15`, `minSdk 24`),
-APK SHA-256 `0412bfc6a1e0c488f09f828783303728394be02494d7b9285e48dd8b970968d6`.
+Shipped APK (GitHub release `v4.0.2`, asset
+`HaioBypass-v4.0.2-armeabi-v7a.apk`) SHA-256
+`3e9d6262e20b021bc5ca35f3cd1aeaf8b9af7b52a66163ee5f44b16f428b4112`, 48,466,234 bytes.
 
 Verified on API 24:
 
