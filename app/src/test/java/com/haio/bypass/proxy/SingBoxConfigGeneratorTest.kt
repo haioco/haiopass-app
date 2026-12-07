@@ -101,8 +101,18 @@ class SingBoxConfigGeneratorTest {
             }
         )
         assertTrue(rules.any { it.get("action")?.asString == "sniff" })
-        // Everything else (direct/fake-IP) appears after the QUIC block.
-        assertTrue(raw.contains("198.18.0.0/15"))
+        // Stale FakeDNS addresses are rejected, and that rule sits above the UDP
+        // allow rules so a cached fake IP can never be tunnelled.
+        val fakeIndex = rules.indexOfFirst { rule ->
+            rule.getAsJsonArray("ip_cidr")?.any { it.asString == "198.18.0.0/15" } == true
+        }
+        assertTrue("fake-ip range must have its own rule", fakeIndex >= 0)
+        assertEquals("reject", rules[fakeIndex].get("action").asString)
+        val firstUdpProxy = rules.indexOfFirst { rule ->
+            rule.get("network")?.asString == "udp" &&
+                rule.get("outbound")?.asString == "proxy"
+        }
+        assertTrue(firstUdpProxy > fakeIndex)
     }
 
     @Test

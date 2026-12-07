@@ -25,7 +25,10 @@ class XrayConfigGenerator {
             .map { "domain:$it" }
         val directRules = directDomains.map { "domain:$it" }
         val udpRules = buildUdpRules(udpAllow)
-        val fakeIpPool = "198.18.0.0/15"
+        // Reserved benchmarking range (RFC 2544) previously used by FakeDNS.
+        // Never routable on the real internet, so stale cached fake IPs from
+        // older app versions are dropped instead of leaking to the tunnel.
+        val legacyFakeIpPool = "198.18.0.0/15"
 
         val config = buildJsonObject {
             put("log", buildJsonObject {
@@ -44,14 +47,17 @@ class XrayConfigGenerator {
                     })
                     put("sniffing", buildJsonObject {
                         put("enabled", JsonPrimitive(true))
-                        // "fakedns" makes xray revert a fake-ip destination back to the
-                        // real domain, so the trojan outbound gets the domain even when the
-                        // app connected to the synthesized fake IP (no SNI needed).
+                        // Sniffing supplies the real hostname to routing and to the
+                        // trojan outbound (TLS SNI / HTTP Host / QUIC); that hostname is
+                        // what the server-side domain whitelist evaluates. FakeDNS is
+                        // deliberately NOT used: its mapping lives only inside the core
+                        // process, so apps holding cached fake IPs after a config reload
+                        // (hourly refresh) connected to bare 198.18.x addresses and were
+                        // rejected by the server.
                         put("destOverride", buildJsonArray {
                             add(JsonPrimitive("http"))
                             add(JsonPrimitive("tls"))
                             add(JsonPrimitive("quic"))
-                            add(JsonPrimitive("fakedns"))
                         })
                         put("metadataOnly", JsonPrimitive(false))
                     })
@@ -95,34 +101,21 @@ class XrayConfigGenerator {
                     put("tag", JsonPrimitive("block"))
                     put("protocol", JsonPrimitive("blackhole"))
                 })
-                // DNS outbound: lets routing send DNS queries into the dns module so
-                // FakeDNS can synthesize IPs for listed domains.
+                // DNS outbound: lets routing send app DNS queries into the dns module,
+                // which resolves them through the real resolver below (8.8.8.8), so
+                // apps always receive real, routable IPs.
                 add(buildJsonObject {
                     put("tag", JsonPrimitive("dns-out"))
                     put("protocol", JsonPrimitive("dns"))
                 })
             })
 
-            put("fakedns", buildJsonObject {
-                put("ipPool", JsonPrimitive(fakeIpPool))
-                put("poolSize", JsonPrimitive(65535))
-            })
-
-            // DNS: FakeDNS for listed domains only (whitelist); everything else falls
-            // back to the real recursive resolver so non-bypass domains resolve to real
-            // IPs and stay "direct".
+            // DNS: every name resolves through the real recursive resolver. Whitelisted
+            // domains still get tunnelled because sniffing reports the hostname to the
+            // domain rules; non-whitelisted domains resolve to real IPs and stay direct.
             put("dns", buildJsonObject {
                 put("queryStrategy", JsonPrimitive("UseIPv4"))
                 put("servers", buildJsonArray {
-                    if (domainRules.isNotEmpty()) {
-                        add(buildJsonObject {
-                            put("address", JsonPrimitive("fakedns"))
-                            put("domains", buildJsonArray {
-                                domainRules.forEach { rule -> add(JsonPrimitive(rule)) }
-                            })
-                            put("queryStrategy", JsonPrimitive("UseIPv4"))
-                        })
-                    }
                     add(buildJsonObject {
                         put("address", JsonPrimitive("8.8.8.8"))
                         put("queryStrategy", JsonPrimitive("UseIPv4"))
@@ -132,12 +125,13 @@ class XrayConfigGenerator {
 
             put("routing", buildJsonObject {
                 // AsIs: never resolve destinations just to evaluate IP rules.
-                // Every rule that needs an IP (FakeDNS pool, udp.txt allow
+                // Every rule that needs an IP (stale fake-IP range, udp.txt allow
                 // list) already receives one from tun2socks; IPIfNonMatch added
                 // a DNS lookup to every non-whitelisted connection.
                 put("domainStrategy", JsonPrimitive("AsIs"))
                 put("rules", buildJsonArray {
-                    // 1) Hijack app plain-DNS queries into the dns module (FakeDNS).
+                    // 1) Hijack app plain-DNS queries into the dns module so they are
+                    // resolved by the real resolver (8.8.8.8) and never leak as-is.
                     add(buildJsonObject {
                         put("type", JsonPrimitive("field"))
                         put("port", JsonPrimitive(53))
@@ -157,7 +151,16 @@ class XrayConfigGenerator {
                             put("outboundTag", JsonPrimitive("direct"))
                         })
                     }
-                    // 2b) Explicit UDP destinations from the allow list. Placed
+                    // 3) The old FakeDNS range is reserved (RFC 2544) and never routable
+                    // on the internet: drop any flow that is still dialing a stale fake
+                    // IP from a previous core process. Placed above the UDP allow list
+                    // so a stale fake IP can never reach an allowed port.
+                    add(buildJsonObject {
+                        put("type", JsonPrimitive("field"))
+                        put("ip", buildJsonArray { add(JsonPrimitive(legacyFakeIpPool)) })
+                        put("outboundTag", JsonPrimitive("block"))
+                    })
+                    // 4) Explicit UDP destinations from the allow list. Placed
                     // above the QUIC block so an entry that allows UDP/443 wins,
                     // and above the catch-all so listed IP:port pairs are
                     // tunnelled even when the app never resolved a hostname.
@@ -172,7 +175,7 @@ class XrayConfigGenerator {
                             put("outboundTag", JsonPrimitive("proxy"))
                         })
                     }
-                    // 3) Drop QUIC (UDP/443) so apps fall back to TCP/TLS, which
+                    // 5) Drop QUIC (UDP/443) so apps fall back to TCP/TLS, which
                     // works reliably through the trojan-TCP outbound.
                     add(buildJsonObject {
                         put("type", JsonPrimitive("field"))
@@ -180,13 +183,7 @@ class XrayConfigGenerator {
                         put("network", JsonPrimitive("udp"))
                         put("outboundTag", JsonPrimitive("block"))
                     })
-                    // 4) Any connection to a FakeIP destination goes through the proxy.
-                    add(buildJsonObject {
-                        put("type", JsonPrimitive("field"))
-                        put("ip", buildJsonArray { add(JsonPrimitive(fakeIpPool)) })
-                        put("outboundTag", JsonPrimitive("proxy"))
-                    })
-                    // 5) Explicit domain rules -> proxy (covers SNI-visible traffic too).
+                    // 6) Explicit domain rules -> proxy (covers SNI-visible traffic too).
                     if (domainRules.isNotEmpty()) {
                         add(buildJsonObject {
                             put("type", JsonPrimitive("field"))
@@ -196,7 +193,7 @@ class XrayConfigGenerator {
                             put("outboundTag", JsonPrimitive("proxy"))
                         })
                     }
-                    // 6) Everything else (non-bypass) goes direct.
+                    // 7) Everything else (non-bypass) goes direct.
                     add(buildJsonObject {
                         put("type", JsonPrimitive("field"))
                         put("network", JsonPrimitive("tcp,udp"))

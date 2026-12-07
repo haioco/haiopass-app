@@ -15,20 +15,19 @@ import kotlinx.serialization.json.put
  * routing semantics as far as the sing-box route engine allows:
  *
  *  - direct-domain exceptions (highest priority, before the QUIC block);
+ *  - the reserved 198.18.0.0/15 range (former FakeDNS pool) is rejected, so
+ *    stale cached fake IPs from older builds fail fast instead of leaking;
  *  - explicit UDP allow entries (`host:ports`);
  *  - QUIC (UDP/443) block, so apps fall back to TCP/TLS;
- *  - the Fake-IP pool range is still routed to the proxy (harmless; tun2socks
- *    may hand out IPs from that range);
  *  - bypass domain suffixes go through the Trojan outbound;
  *  - everything else goes direct.
  *
  * Parity gaps (documented instead of hidden):
- *  - sing-box has no FakeDNS module; domain-based routing relies on the SOCKS
+ *  - Neither core uses FakeDNS: domain-based routing relies on the SOCKS
  *    inbound sniffing TLS/HTTP. A connection that carries no hostname can only
- *    match IP rules.
+ *    match IP rules (including the udp.txt port allow list).
  *  - The Xray `dns-out` rule is approximated with sing-box's `hijack-dns`
- *    action; sing-box resolves names with its own default resolver rather
- *    than FakeDNS.
+ *    action; sing-box resolves names with its own default resolver.
  *  - ShadowSocks/VMess etc. are out of scope: locked credentials are Trojan
  *    with a client certificate and uTLS Chrome.
  */
@@ -51,7 +50,9 @@ class SingBoxConfigGenerator {
             bypassDomains.filterNot { directSet.contains(it) }
         )
         val udpRules = buildUdpRules(udpAllow)
-        val fakeIpPool = "198.18.0.0/15"
+        // Reserved benchmarking range (RFC 2544) previously used by FakeDNS.
+        // Not routable on the internet: stale cached fake IPs are rejected.
+        val legacyFakeIpPool = "198.18.0.0/15"
 
         val config = buildJsonObject {
             put("log", buildJsonObject {
@@ -123,6 +124,16 @@ class SingBoxConfigGenerator {
                         })
                     }
 
+                    // Stale FakeDNS destinations (reserved range) are rejected
+                    // before the UDP allow list, so an old cached fake IP can
+                    // never be tunnelled as a bogus destination.
+                    add(buildJsonObject {
+                        put("ip_cidr", buildJsonArray {
+                            add(JsonPrimitive(legacyFakeIpPool))
+                        })
+                        put("action", JsonPrimitive("reject"))
+                    })
+
                     // Explicit UDP destinations from the allow list. Above
                     // the QUIC block so an allowed UDP/443 entry wins.
                     udpRules.forEach { rule ->
@@ -145,15 +156,6 @@ class SingBoxConfigGenerator {
                         put("network", JsonPrimitive("udp"))
                         put("port", JsonPrimitive(443))
                         put("action", JsonPrimitive("reject"))
-                    })
-
-                    // Fake-IP destinations always go through the proxy.
-                    add(buildJsonObject {
-                        put("ip_cidr", buildJsonArray {
-                            add(JsonPrimitive(fakeIpPool))
-                        })
-                        put("action", JsonPrimitive("route"))
-                        put("outbound", JsonPrimitive("proxy"))
                     })
 
                     // Bypass list domains -> proxy.
