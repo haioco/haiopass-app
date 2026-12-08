@@ -182,8 +182,7 @@ fun HaioGateScreen(
             GuestLoginCard(onLogin = onLogin, onOpenConfig = onOpenConfig)
             Spacer(Modifier.height(12.dp))
             LegacyHintCard()
-            return@Column
-        }
+        } else {
 
         PendingBanner(
             pendingStatus = state.pendingStatus,
@@ -215,85 +214,86 @@ fun HaioGateScreen(
             ) {
                 CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
             }
-            return@Column
-        }
-
-        val active = state.activeAccounts
-        val expired = state.expiredAccounts
-        val support = state.supportAccounts
-
-        if (state.accounts.isEmpty()) {
-            EmptyAccountsCard(onBuy = onBuy, packagesAvailable = state.packages.isNotEmpty())
         } else {
-            if (active.isNotEmpty()) {
-                PortalSectionTitle("اکانت‌های فعال")
-                active.forEach { account ->
-                    AccountCard(
-                        account = account,
-                        isActive = state.activeAccountId == account.id,
-                        applying = state.applyingAccountId == account.id,
-                        onOpen = { onOpenDetail(account.id.orEmpty()) },
-                        onApply = { viewModel.applyConfig(account.id.orEmpty()) },
-                        onRenew = { onRenew(account.id.orEmpty()) }
-                    )
-                    Spacer(Modifier.height(10.dp))
+
+            val active = state.activeAccounts
+            val expired = state.expiredAccounts
+            val support = state.supportAccounts
+
+            if (state.accounts.isEmpty()) {
+                EmptyAccountsCard(onBuy = onBuy, packagesAvailable = state.packages.isNotEmpty())
+            } else {
+                if (active.isNotEmpty()) {
+                    PortalSectionTitle("اکانت‌های فعال")
+                    active.forEach { account ->
+                        AccountCard(
+                            account = account,
+                            isActive = state.activeAccountId == account.id,
+                            applying = state.applyingAccountId == account.id,
+                            onOpen = { onOpenDetail(account.id.orEmpty()) },
+                            onApply = { viewModel.applyConfig(account.id.orEmpty()) },
+                            onRenew = { onRenew(account.id.orEmpty()) }
+                        )
+                        Spacer(Modifier.height(10.dp))
+                    }
+                }
+
+                if (expired.isNotEmpty()) {
+                    PortalSectionTitle("اکانت‌های منقضی شده")
+                    expired.forEach { account ->
+                        AccountCard(
+                            account = account,
+                            isActive = state.activeAccountId == account.id,
+                            applying = state.applyingAccountId == account.id,
+                            onOpen = { onOpenDetail(account.id.orEmpty()) },
+                            onApply = { viewModel.applyConfig(account.id.orEmpty()) },
+                            onRenew = { onRenew(account.id.orEmpty()) }
+                        )
+                        Spacer(Modifier.height(10.dp))
+                    }
+                }
+
+                if (support.isNotEmpty()) {
+                    PortalSectionTitle("نیازمند پشتیبانی")
+                    support.forEach { account ->
+                        AccountCard(
+                            account = account,
+                            isActive = state.activeAccountId == account.id,
+                            applying = false,
+                            onOpen = { onOpenDetail(account.id.orEmpty()) },
+                            onApply = {},
+                            onRenew = null
+                        )
+                        Spacer(Modifier.height(10.dp))
+                    }
                 }
             }
 
-            if (expired.isNotEmpty()) {
-                PortalSectionTitle("اکانت‌های منقضی شده")
-                expired.forEach { account ->
-                    AccountCard(
-                        account = account,
-                        isActive = state.activeAccountId == account.id,
-                        applying = state.applyingAccountId == account.id,
-                        onOpen = { onOpenDetail(account.id.orEmpty()) },
-                        onApply = { viewModel.applyConfig(account.id.orEmpty()) },
-                        onRenew = { onRenew(account.id.orEmpty()) }
-                    )
-                    Spacer(Modifier.height(10.dp))
-                }
+            Spacer(Modifier.height(6.dp))
+
+            Button(
+                onClick = onBuy,
+                modifier = Modifier.fillMaxWidth(),
+                enabled = state.packages.isNotEmpty(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("خرید پکیج جدید", fontSize = 14.sp)
             }
 
-            if (support.isNotEmpty()) {
-                PortalSectionTitle("نیازمند پشتیبانی")
-                support.forEach { account ->
-                    AccountCard(
-                        account = account,
-                        isActive = state.activeAccountId == account.id,
-                        applying = false,
-                        onOpen = { onOpenDetail(account.id.orEmpty()) },
-                        onApply = {},
-                        onRenew = null
-                    )
-                    Spacer(Modifier.height(10.dp))
-                }
+            if (state.packages.isEmpty() && state.accounts.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "در حال حاضر پکیج فعالی برای خرید وجود ندارد.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Spacer(Modifier.height(16.dp))
             }
         }
-
-        Spacer(Modifier.height(6.dp))
-
-        Button(
-            onClick = onBuy,
-            modifier = Modifier.fillMaxWidth(),
-            enabled = state.packages.isNotEmpty(),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("خرید پکیج جدید", fontSize = 14.sp)
-        }
-
-        if (state.packages.isEmpty() && state.accounts.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "در حال حاضر پکیج فعالی برای خرید وجود ندارد.",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        Spacer(Modifier.height(16.dp))
     }
 }
 

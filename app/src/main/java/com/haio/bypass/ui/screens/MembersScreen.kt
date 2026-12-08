@@ -146,213 +146,213 @@ fun MembersScreen(
                     Text("اطلاعات اکانت در دسترس نیست.", fontSize = 13.sp)
                 }
             }
-            return@Column
-        }
+        } else {
 
-        val included = detail.includedUsers ?: 1
-        val memberSlots = (included - 1).coerceAtLeast(0)
-        val usedSlots = detail.memberList.count { !it.isRevoked }
+            val included = detail.includedUsers ?: 1
+            val memberSlots = (included - 1).coerceAtLeast(0)
+            val usedSlots = detail.memberList.count { !it.isRevoked }
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Default.Group,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = "جایگاه‌های کاربری",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    PortalChip(
-                        text = "$usedSlots / $memberSlots",
-                        color = if (usedSlots >= memberSlots) StatusYellow else StatusGreen
-                    )
-                }
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = if (deviceLocked) {
-                        "هر کاربر با یک لینک دعوت فقط روی یک دستگاه ثبت می‌شود؛ " +
-                            "رمز قابل استفاده مجدد وجود ندارد."
-                    } else {
-                        "این پلن برای $included کاربر است: یک کاربر اصلی (شما) و " +
-                            "$memberSlots کاربر مهمان. هر کاربر لینک اتصال جداگانه دارد."
-                    },
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        if (detail.isLegacyUnlimitedAccount) {
-            LegacyUnlimitedCard(onRenew = { onRenew(accountId) })
-            return@Column
-        }
-
-        if (!detail.hasMultiUserInfo) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                )
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Text(
-                        text = "مدیریت کاربران برای این اکانت فعال نیست.",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            return@Column
-        }
-
-        if (detail.category != AccountCategory.ACTIVE) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = StatusYellow.copy(alpha = 0.12f))
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Text(
-                        text = "برای مدیریت کاربران ابتدا اکانت را تمدید کنید.",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = { onRenew(accountId) }) {
-                        Text("تمدید اکانت", fontSize = 12.sp)
-                    }
-                }
-            }
-            return@Column
-        }
-
-        // ── Primary credential ────────────────────────────────────────────
-        PrimaryCard(
-            detail = detail,
-            deviceLocked = deviceLocked,
-            localIdentity = localIdentity,
-            busy = state.memberBusy || state.deviceBusy || state.enrollingDevice,
-            onApplyPrimaryConfig = { viewModel.applyConfig() },
-            onEnrollPrimary = { showPrimaryEnroll = true },
-            onCreatePrimaryInvite = { viewModel.createPrimaryInvite() },
-            onResetPrimary = { showPrimaryReset = true },
-            onCopy = { value, label ->
-                clipboard.setText(AnnotatedString(value))
-                onShowSnackbar("$label کپی شد.")
-            }
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        // ── Guest members ────────────────────────────────────────────────
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text = "کاربران مهمان",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(Modifier.height(6.dp))
-
-                val members = detail.memberList
-                if (members.isEmpty()) {
-                    Text(
-                        text = "هنوز کاربری اضافه نشده است.",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    members.forEachIndexed { index, member ->
-                        if (index > 0) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 8.dp),
-                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Default.Group,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "جایگاه‌های کاربری",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
-                        MemberRow(
-                            member = member,
-                            deviceLocked = deviceLocked,
-                            busy = state.memberBusy || state.deviceBusy,
-                            onCopy = {
-                                val link = member.trojanUrl.orEmpty()
-                                if (link.isBlank()) {
-                                    onShowSnackbar("این کاربر لینک قابل کپی ندارد؛ لینک دعوت بسازید.")
-                                } else {
-                                    clipboard.setText(AnnotatedString(link))
-                                    onShowSnackbar("لینک اتصال کاربر کپی شد.")
-                                }
-                            },
-                            onInvite = { viewModel.createMemberInvite(member.id.orEmpty()) },
-                            onResetDevice = { memberToResetDevice = member },
-                            onRotate = { memberToRotate = member },
-                            onRevoke = { memberToRevoke = member }
+                        PortalChip(
+                            text = "$usedSlots / $memberSlots",
+                            color = if (usedSlots >= memberSlots) StatusYellow else StatusGreen
                         )
                     }
-                }
-
-                Spacer(Modifier.height(12.dp))
-
-                Button(
-                    onClick = { showAddDialog = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = usedSlots < memberSlots && !state.memberBusy,
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.height(6.dp))
                     Text(
-                        text = if (usedSlots < memberSlots) "افزودن کاربر" else "ظرفیت این پلن تکمیل است",
-                        fontSize = 13.sp
+                        text = if (deviceLocked) {
+                            "هر کاربر با یک لینک دعوت فقط روی یک دستگاه ثبت می‌شود؛ " +
+                                "رمز قابل استفاده مجدد وجود ندارد."
+                        } else {
+                            "این پلن برای $included کاربر است: یک کاربر اصلی (شما) و " +
+                                "$memberSlots کاربر مهمان. هر کاربر لینک اتصال جداگانه دارد."
+                        },
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = if (deviceLocked) {
-                        "پس از ساخت کاربر، لینک دعوت را برای او بفرستید. این لینک فقط یک بار " +
-                            "و برای یک دستگاه کار می‌کند."
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            if (detail.isLegacyUnlimitedAccount) {
+                LegacyUnlimitedCard(onRenew = { onRenew(accountId) })
+            } else {
+
+                if (!detail.hasMultiUserInfo) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                        )
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Text(
+                                text = "مدیریت کاربران برای این اکانت فعال نیست.",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                } else {
+
+                    if (detail.category != AccountCategory.ACTIVE) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = StatusYellow.copy(alpha = 0.12f))
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                Text(
+                                    text = "برای مدیریت کاربران ابتدا اکانت را تمدید کنید.",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                OutlinedButton(onClick = { onRenew(accountId) }) {
+                                    Text("تمدید اکانت", fontSize = 12.sp)
+                                }
+                            }
+                        }
                     } else {
-                        "این لینک را برای کاربر بفرستید. با لغو کاربر یا چرخش رمز، لینک قبلی از کار می‌افتد."
-                    },
-                    fontSize = 10.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+
+                        // ── Primary credential ────────────────────────────────────────────
+                        PrimaryCard(
+                            detail = detail,
+                            deviceLocked = deviceLocked,
+                            localIdentity = localIdentity,
+                            busy = state.memberBusy || state.deviceBusy || state.enrollingDevice,
+                            onApplyPrimaryConfig = { viewModel.applyConfig() },
+                            onEnrollPrimary = { showPrimaryEnroll = true },
+                            onCreatePrimaryInvite = { viewModel.createPrimaryInvite() },
+                            onResetPrimary = { showPrimaryReset = true },
+                            onCopy = { value, label ->
+                                clipboard.setText(AnnotatedString(value))
+                                onShowSnackbar("$label کپی شد.")
+                            }
+                        )
+
+                        Spacer(Modifier.height(12.dp))
+
+                        // ── Guest members ────────────────────────────────────────────────
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text(
+                                    text = "کاربران مهمان",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Spacer(Modifier.height(6.dp))
+
+                                val members = detail.memberList
+                                if (members.isEmpty()) {
+                                    Text(
+                                        text = "هنوز کاربری اضافه نشده است.",
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                } else {
+                                    members.forEachIndexed { index, member ->
+                                        if (index > 0) {
+                                            HorizontalDivider(
+                                                modifier = Modifier.padding(vertical = 8.dp),
+                                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)
+                                            )
+                                        }
+                                        MemberRow(
+                                            member = member,
+                                            deviceLocked = deviceLocked,
+                                            busy = state.memberBusy || state.deviceBusy,
+                                            onCopy = {
+                                                val link = member.trojanUrl.orEmpty()
+                                                if (link.isBlank()) {
+                                                    onShowSnackbar("این کاربر لینک قابل کپی ندارد؛ لینک دعوت بسازید.")
+                                                } else {
+                                                    clipboard.setText(AnnotatedString(link))
+                                                    onShowSnackbar("لینک اتصال کاربر کپی شد.")
+                                                }
+                                            },
+                                            onInvite = { viewModel.createMemberInvite(member.id.orEmpty()) },
+                                            onResetDevice = { memberToResetDevice = member },
+                                            onRotate = { memberToRotate = member },
+                                            onRevoke = { memberToRevoke = member }
+                                        )
+                                    }
+                                }
+
+                                Spacer(Modifier.height(12.dp))
+
+                                Button(
+                                    onClick = { showAddDialog = true },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    enabled = usedSlots < memberSlots && !state.memberBusy,
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = if (usedSlots < memberSlots) "افزودن کاربر" else "ظرفیت این پلن تکمیل است",
+                                        fontSize = 13.sp
+                                    )
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = if (deviceLocked) {
+                                        "پس از ساخت کاربر، لینک دعوت را برای او بفرستید. این لینک فقط یک بار " +
+                                            "و برای یک دستگاه کار می‌کند."
+                                    } else {
+                                        "این لینک را برای کاربر بفرستید. با لغو کاربر یا چرخش رمز، لینک قبلی از کار می‌افتد."
+                                    },
+                                    fontSize = 10.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        if (deviceLocked && state.pendingInvites.isNotEmpty()) {
+                            Spacer(Modifier.height(12.dp))
+                            PendingInvitesCard(
+                                invites = state.pendingInvites,
+                                onCancel = { viewModel.cancelInvite(it) }
+                            )
+                        }
+
+                        Spacer(Modifier.height(16.dp))
+                    }
+                }
             }
         }
-
-        if (deviceLocked && state.pendingInvites.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            PendingInvitesCard(
-                invites = state.pendingInvites,
-                onCancel = { viewModel.cancelInvite(it) }
-            )
-        }
-
-        Spacer(Modifier.height(16.dp))
     }
 
     if (showAddDialog) {
@@ -609,82 +609,82 @@ private fun PrimaryCard(
                         onCopy(detail.trojanUrl.orEmpty(), "لینک اتصال")
                     }
                 )
-                return@Column
-            }
-
-            // Device-locked: never show a password or reusable trojan URL.
-            Spacer(Modifier.height(10.dp))
-            if (detail.hasBoundDevice) {
-                Icon(
-                    Icons.Default.Devices,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.height(4.dp))
-                PortalInfoRow(
-                    "دستگاه ثبت‌شده",
-                    detail.deviceName.orEmpty().ifBlank { "دستگاه" }
-                )
-                detail.devicePlatform?.takeIf { it.isNotBlank() }?.let {
-                    PortalInfoRow("سیستم‌عامل", it)
-                }
-                PortalInfoRow("آخرین ثبت", PortalFormat.date(detail.deviceBoundAt))
-                PortalInfoRow("انقضای گواهی", PortalFormat.date(detail.deviceCertExpiresAt))
             } else {
+
+                // Device-locked: never show a password or reusable trojan URL.
+                Spacer(Modifier.height(10.dp))
+                if (detail.hasBoundDevice) {
+                    Icon(
+                        Icons.Default.Devices,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    PortalInfoRow(
+                        "دستگاه ثبت‌شده",
+                        detail.deviceName.orEmpty().ifBlank { "دستگاه" }
+                    )
+                    detail.devicePlatform?.takeIf { it.isNotBlank() }?.let {
+                        PortalInfoRow("سیستم‌عامل", it)
+                    }
+                    PortalInfoRow("آخرین ثبت", PortalFormat.date(detail.deviceBoundAt))
+                    PortalInfoRow("انقضای گواهی", PortalFormat.date(detail.deviceCertExpiresAt))
+                } else {
+                    Text(
+                        text = "هنوز دستگاهی برای کاربر اصلی ثبت نشده است.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                if (localIdentity != null) {
+                    Spacer(Modifier.height(6.dp))
+                    PortalChip(text = "این گوشی ثبت شده است", color = StatusGreen)
+                }
+
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = onEnrollPrimary,
+                        enabled = !busy,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text(
+                            text = if (localIdentity == null) "ثبت این دستگاه" else "ثبت دوباره",
+                            fontSize = 12.sp
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onApplyPrimaryConfig,
+                        enabled = !busy && localIdentity != null,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp)
+                    ) { Text("اعمال روی اپ", fontSize = 12.sp) }
+                }
+
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        onClick = onCreatePrimaryInvite,
+                        enabled = !busy && !detail.hasBoundDevice
+                    ) {
+                        Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("لینک دعوت جدید", fontSize = 11.sp)
+                    }
+                    TextButton(onClick = onResetPrimary, enabled = !busy && detail.hasBoundDevice) {
+                        Text("حذف دستگاه", fontSize = 11.sp, color = StatusRed)
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "هنوز دستگاهی برای کاربر اصلی ثبت نشده است.",
-                    fontSize = 12.sp,
+                    text = "برای تغییر دستگاه، ابتدا دستگاه فعلی را حذف کنید؛ سپس یک لینک دعوت جدید بسازید.",
+                    fontSize = 10.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-
-            if (localIdentity != null) {
-                Spacer(Modifier.height(6.dp))
-                PortalChip(text = "این گوشی ثبت شده است", color = StatusGreen)
-            }
-
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = onEnrollPrimary,
-                    enabled = !busy,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text(
-                        text = if (localIdentity == null) "ثبت این دستگاه" else "ثبت دوباره",
-                        fontSize = 12.sp
-                    )
-                }
-                OutlinedButton(
-                    onClick = onApplyPrimaryConfig,
-                    enabled = !busy && localIdentity != null,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp)
-                ) { Text("اعمال روی اپ", fontSize = 12.sp) }
-            }
-
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(
-                    onClick = onCreatePrimaryInvite,
-                    enabled = !busy && !detail.hasBoundDevice
-                ) {
-                    Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("لینک دعوت جدید", fontSize = 11.sp)
-                }
-                TextButton(onClick = onResetPrimary, enabled = !busy && detail.hasBoundDevice) {
-                    Text("حذف دستگاه", fontSize = 11.sp, color = StatusRed)
-                }
-            }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = "برای تغییر دستگاه، ابتدا دستگاه فعلی را حذف کنید؛ سپس یک لینک دعوت جدید بسازید.",
-                fontSize = 10.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
     }
 }

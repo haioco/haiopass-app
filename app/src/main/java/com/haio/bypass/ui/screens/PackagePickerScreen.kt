@@ -199,144 +199,144 @@ fun PackagePickerScreen(
             ) {
                 CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
             }
-            return@Column
-        }
+        } else {
 
-        if (state.packages.isEmpty()) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Text(
-                    text = "در حال حاضر پکیج فعالی برای خرید وجود ندارد.",
-                    modifier = Modifier.padding(18.dp),
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            return@Column
-        }
-
-        if (mode == PurchaseMode.RENEW && account != null) {
-            val currentPackageActive = account.packageId != null &&
-                state.packages.any { it.id == account.packageId }
-            if (!currentPackageActive) {
+            if (state.packages.isEmpty()) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = StatusYellow.copy(alpha = 0.12f)
-                    )
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
                     Text(
-                        text = "پکیج فعلی شما غیرفعال شده است؛ یک پکیج فعال انتخاب کنید. " +
-                            "اکانت فعلی با پکیج جدید تمدید می‌شود.",
-                        modifier = Modifier.padding(14.dp),
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-            }
-        }
-
-        state.packages.forEach { pkg ->
-            PackageCard(
-                pkg = pkg,
-                selected = state.selectedPackageId == pkg.id,
-                isCurrentPackage = account?.packageId != null && account.packageId == pkg.id,
-                onClick = { pkg.id?.let(viewModel::selectPackage) }
-            )
-            Spacer(Modifier.height(10.dp))
-        }
-
-        val selected = state.selectedPackage
-        if (mode == PurchaseMode.BUY && selected != null && state.existingAccountForSelection != null) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = StatusYellow.copy(alpha = 0.12f)
-                )
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.Icon(
-                            Icons.Default.Warning,
-                            contentDescription = null,
-                            tint = StatusYellow,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "شما از این پکیج اکانت دارید",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "خرید جدید یک کانفیگ جدا می‌سازد؛ برای افزودن کاربر یا تمدید، " +
-                            "از دکمه تمدید همان اکانت استفاده کنید.",
-                        fontSize = 11.sp,
+                        text = "در حال حاضر پکیج فعالی برای خرید وجود ندارد.",
+                        modifier = Modifier.padding(18.dp),
+                        fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            }
-            Spacer(Modifier.height(10.dp))
-        }
-
-        if (mode == PurchaseMode.RENEW && account != null && account.isLegacyUnlimitedAccount) {
-            ConversionWarning(
-                text = if (account.category == AccountCategory.ACTIVE) {
-                    "دوره فعلی بدون تغییر ادامه دارد. در شروع دوره جدید، سقف " +
-                        "${selected?.usersCount ?: 1} کاربر اعمال می‌شود و لینک فعلی تغییر می‌کند."
-                } else {
-                    "این اکانت قدیمی است و فعلاً محدودیت کاربر ندارد. با تمدید، سقف " +
-                        "${selected?.usersCount ?: 1} کاربر اعمال می‌شود و لینک اتصال فعلی تغییر می‌کند. " +
-                        "کاربران جدید را پس از پرداخت اضافه می‌کنید."
-                }
-            )
-            Spacer(Modifier.height(10.dp))
-        }
-
-        if (mode == PurchaseMode.RENEW && account != null && !account.isLegacyUnlimitedAccount) {
-            val newUsers = selected?.usersCount
-            val currentUsers = account.includedUsers
-            if (newUsers != null && currentUsers != null && newUsers != currentUsers) {
-                ConversionWarning(
-                    text = "با تمدید این پلن، تعداد کاربران از $currentUsers به $newUsers تغییر می‌کند. " +
-                        "در شروع دوره جدید لینک فعلی تغییر می‌کند و کاربران را دوباره اضافه می‌کنید."
-                )
-                Spacer(Modifier.height(10.dp))
-            }
-        }
-
-        Spacer(Modifier.height(6.dp))
-
-        Button(
-            onClick = { showConfirm = true },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !state.submitting && selected != null,
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            if (state.submitting) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp),
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.onPrimary
-                )
             } else {
-                Text(
-                    text = if (mode == PurchaseMode.RENEW) "ادامه تمدید" else "ادامه خرید",
-                    fontSize = 14.sp
-                )
+
+                if (mode == PurchaseMode.RENEW && account != null) {
+                    val currentPackageActive = account.packageId != null &&
+                        state.packages.any { it.id == account.packageId }
+                    if (!currentPackageActive) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = StatusYellow.copy(alpha = 0.12f)
+                            )
+                        ) {
+                            Text(
+                                text = "پکیج فعلی شما غیرفعال شده است؛ یک پکیج فعال انتخاب کنید. " +
+                                    "اکانت فعلی با پکیج جدید تمدید می‌شود.",
+                                modifier = Modifier.padding(14.dp),
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                    }
+                }
+
+                state.packages.forEach { pkg ->
+                    PackageCard(
+                        pkg = pkg,
+                        selected = state.selectedPackageId == pkg.id,
+                        isCurrentPackage = account?.packageId != null && account.packageId == pkg.id,
+                        onClick = { pkg.id?.let(viewModel::selectPackage) }
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
+
+                val selected = state.selectedPackage
+                if (mode == PurchaseMode.BUY && selected != null && state.existingAccountForSelection != null) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = StatusYellow.copy(alpha = 0.12f)
+                        )
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                androidx.compose.material3.Icon(
+                                    Icons.Default.Warning,
+                                    contentDescription = null,
+                                    tint = StatusYellow,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "شما از این پکیج اکانت دارید",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "خرید جدید یک کانفیگ جدا می‌سازد؛ برای افزودن کاربر یا تمدید، " +
+                                    "از دکمه تمدید همان اکانت استفاده کنید.",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+
+                if (mode == PurchaseMode.RENEW && account != null && account.isLegacyUnlimitedAccount) {
+                    ConversionWarning(
+                        text = if (account.category == AccountCategory.ACTIVE) {
+                            "دوره فعلی بدون تغییر ادامه دارد. در شروع دوره جدید، سقف " +
+                                "${selected?.usersCount ?: 1} کاربر اعمال می‌شود و لینک فعلی تغییر می‌کند."
+                        } else {
+                            "این اکانت قدیمی است و فعلاً محدودیت کاربر ندارد. با تمدید، سقف " +
+                                "${selected?.usersCount ?: 1} کاربر اعمال می‌شود و لینک اتصال فعلی تغییر می‌کند. " +
+                                "کاربران جدید را پس از پرداخت اضافه می‌کنید."
+                        }
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
+
+                if (mode == PurchaseMode.RENEW && account != null && !account.isLegacyUnlimitedAccount) {
+                    val newUsers = selected?.usersCount
+                    val currentUsers = account.includedUsers
+                    if (newUsers != null && currentUsers != null && newUsers != currentUsers) {
+                        ConversionWarning(
+                            text = "با تمدید این پلن، تعداد کاربران از $currentUsers به $newUsers تغییر می‌کند. " +
+                                "در شروع دوره جدید لینک فعلی تغییر می‌کند و کاربران را دوباره اضافه می‌کنید."
+                        )
+                        Spacer(Modifier.height(10.dp))
+                    }
+                }
+
+                Spacer(Modifier.height(6.dp))
+
+                Button(
+                    onClick = { showConfirm = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !state.submitting && selected != null,
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    if (state.submitting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                    } else {
+                        Text(
+                            text = if (mode == PurchaseMode.RENEW) "ادامه تمدید" else "ادامه خرید",
+                            fontSize = 14.sp
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(16.dp))
             }
         }
-
-        Spacer(Modifier.height(16.dp))
     }
 
     val selectedPackage = state.selectedPackage
