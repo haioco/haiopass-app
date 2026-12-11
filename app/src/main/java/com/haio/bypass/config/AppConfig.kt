@@ -21,7 +21,15 @@ data class AppConfig(
     val lastFetchTime: Long = 0,
     val autostart: Boolean = false,
     val core: String = CORE_XRAY,
-    val deviceIdentityId: String? = null
+    val deviceIdentityId: String? = null,
+    /**
+     * HaioGate account this stored credential belongs to, written in the same
+     * update as [trojanConfig]/[deviceIdentityId]. The UI must derive the
+     * "active config" badge from this field, not from a separate preference:
+     * a pointer kept elsewhere can outlive the credential it describes and
+     * then the app shows a plan as active while Xray runs another key.
+     */
+    val appliedAccountId: String? = null
 ) {
     val isDeviceLocked: Boolean
         get() = core == CORE_SINGBOX && !deviceIdentityId.isNullOrBlank()

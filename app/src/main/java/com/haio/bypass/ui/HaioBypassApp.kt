@@ -591,6 +591,7 @@ fun HaioBypassApp(
                                 it.copy(
                                     core = com.haio.bypass.config.AppConfig.CORE_XRAY,
                                     deviceIdentityId = null,
+                                    appliedAccountId = null,
                                     trojanConfig = it.trojanConfig?.copy(deviceIdentityId = null)
                                 )
                             }

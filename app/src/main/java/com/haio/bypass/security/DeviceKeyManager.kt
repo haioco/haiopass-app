@@ -80,7 +80,8 @@ class DeviceKeyManager(
                 trojanUrl = "",
                 trojanConfig = identity.toTrojanConfig(),
                 core = AppConfig.CORE_SINGBOX,
-                deviceIdentityId = identity.fingerprint
+                deviceIdentityId = identity.fingerprint,
+                appliedAccountId = identity.accountId
             )
         }
         prefs.activeConfigSource = HaioPrefs.SOURCE_HAIOGATE
@@ -136,7 +137,8 @@ class DeviceKeyManager(
                     trojanUrl = "",
                     trojanConfig = null,
                     core = AppConfig.CORE_XRAY,
-                    deviceIdentityId = null
+                    deviceIdentityId = null,
+                    appliedAccountId = null
                 )
             }
             prefs.clearHaiogateBinding()

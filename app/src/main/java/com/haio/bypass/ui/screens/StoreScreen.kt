@@ -387,7 +387,11 @@ private suspend fun handlePurchase(
                 val parsed = TrojanUrlParser.parse(configUrl)
                 if (parsed != null) {
                     configManager.updateConfig {
-                        it.copy(trojanUrl = configUrl, trojanConfig = parsed)
+                        it.copy(
+                            trojanUrl = configUrl,
+                            trojanConfig = parsed,
+                            appliedAccountId = null
+                        )
                     }
                     // The legacy purchase is now the active config source.
                     prefs.activeConfigSource = HaioPrefs.SOURCE_LEGACY

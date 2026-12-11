@@ -133,7 +133,8 @@ class AccountDetailViewModel(private val container: PortalContainer) : ViewModel
                 trojanUrl = url,
                 trojanConfig = parsed,
                 core = com.haio.bypass.config.AppConfig.CORE_XRAY,
-                deviceIdentityId = null
+                deviceIdentityId = null,
+                appliedAccountId = detail.id
             )
         }
         container.prefs.activeConfigSource = HaioPrefs.SOURCE_HAIOGATE

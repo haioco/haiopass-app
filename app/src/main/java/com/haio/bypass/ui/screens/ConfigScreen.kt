@@ -219,7 +219,8 @@ fun ConfigScreen(
                                     configManager.updateConfig {
                                         it.copy(
                                             trojanUrl = trojanUrl,
-                                            trojanConfig = parsed
+                                            trojanConfig = parsed,
+                                            appliedAccountId = null
                                         )
                                     }
                                     // A pasted link is a manual/guest config.

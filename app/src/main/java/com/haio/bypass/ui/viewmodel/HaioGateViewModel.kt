@@ -56,15 +56,56 @@ class HaioGateViewModel(private val container: PortalContainer) : ViewModel() {
     }
 
     private val _state = MutableStateFlow(
-        UiState(
-            activeAccountId = if (container.prefs.isHaioGateConfigActive) {
-                container.prefs.haiogateAccountId
-            } else {
-                null
-            }
-        )
+        UiState(activeAccountId = currentActiveAccountId())
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
+
+    /** The account whose credential is actually stored in [AppConfig]. */
+    private fun currentActiveAccountId(): String? {
+        if (container.prefs.activeConfigSource != HaioPrefs.SOURCE_HAIOGATE) return null
+        val config = container.configManager.getConfig()
+        if (config.trojanConfig == null) return null
+        return config.appliedAccountId
+    }
+
+    /**
+     * Backfills [AppConfig.appliedAccountId] for installs that stored their
+     * credential before that field existed, but only after proving the stored
+     * credential really belongs to the account the old preference pointed at.
+     * A mismatch (the ticket 4a4cc952 state: new plan marked active while the
+     * old key was still in the config) drops the stale marker, so the plan is
+     * no longer shown as active and can be re-applied in one tap.
+     */
+    private suspend fun reconcileActiveAccount(accounts: List<HaioGateAccount>) {
+        val config = container.configManager.getConfig()
+        if (config.appliedAccountId != null) return
+        if (container.prefs.activeConfigSource != HaioPrefs.SOURCE_HAIOGATE) return
+        val candidateId = container.prefs.haiogateAccountId ?: return
+        val candidate = accounts.firstOrNull { it.id == candidateId } ?: return
+        if (candidate.category != AccountCategory.ACTIVE) {
+            container.prefs.haiogateAccountId = null
+            return
+        }
+        val matches = try {
+            val detail = container.haioGate.account(candidateId)
+            if (detail.isDeviceLocked) {
+                val identity = container.deviceIdentity.findForMember(candidateId, null)
+                identity != null &&
+                    identity.fingerprint.equals(config.deviceIdentityId, ignoreCase = true)
+            } else {
+                credentialMatches(config.trojanConfig?.password, detail.trojanUrl)
+            }
+        } catch (_: Throwable) {
+            // Network failure must not throw away a possibly valid marker;
+            // keep it and re-check on the next refresh.
+            return
+        }
+        if (matches) {
+            container.configManager.updateConfig { it.copy(appliedAccountId = candidateId) }
+        } else {
+            container.prefs.haiogateAccountId = null
+        }
+    }
 
     fun refresh() {
         if (!container.session.isLoggedIn) {
@@ -86,6 +127,7 @@ class HaioGateViewModel(private val container: PortalContainer) : ViewModel() {
                     val packagesDeferred = async { container.haioGate.packages() }
                     val accounts = accountsDeferred.await()
                     val packages = packagesDeferred.await()
+                    reconcileActiveAccount(accounts)
                     _state.update {
                         it.copy(
                             loading = false,
@@ -93,11 +135,7 @@ class HaioGateViewModel(private val container: PortalContainer) : ViewModel() {
                             accounts = accounts,
                             packages = packages,
                             error = null,
-                            activeAccountId = if (container.prefs.isHaioGateConfigActive) {
-                                container.prefs.haiogateAccountId
-                            } else {
-                                null
-                            }
+                            activeAccountId = currentActiveAccountId()
                         )
                     }
                 }
@@ -198,7 +236,6 @@ class HaioGateViewModel(private val container: PortalContainer) : ViewModel() {
      */
     fun applyConfig(accountId: String) {
         if (_state.value.applyingAccountId != null) return
-        if (_state.value.activeAccountId == accountId) return
         _state.update { it.copy(applyingAccountId = accountId, error = null) }
         viewModelScope.launch {
             try {
@@ -241,7 +278,8 @@ class HaioGateViewModel(private val container: PortalContainer) : ViewModel() {
                         trojanUrl = url,
                         trojanConfig = parsed,
                         core = com.haio.bypass.config.AppConfig.CORE_XRAY,
-                        deviceIdentityId = null
+                        deviceIdentityId = null,
+                        appliedAccountId = accountId
                     )
                 }
                 container.prefs.activeConfigSource = HaioPrefs.SOURCE_HAIOGATE
@@ -277,4 +315,18 @@ class HaioGateViewModel(private val container: PortalContainer) : ViewModel() {
     fun clearError() {
         _state.update { it.copy(error = null) }
     }
+}
+
+/**
+ * True when the credential stored in [AppConfig] is the one the panel serves
+ * for this account. Used to decide whether a config written before
+ * [AppConfig.appliedAccountId] existed may keep its "active" badge.
+ */
+internal fun credentialMatches(storedPassword: String?, remoteTrojanUrl: String?): Boolean {
+    val remote = remoteTrojanUrl
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+        ?.let { TrojanUrlParser.parse(it)?.password }
+        ?: return false
+    return !storedPassword.isNullOrBlank() && storedPassword == remote
 }
