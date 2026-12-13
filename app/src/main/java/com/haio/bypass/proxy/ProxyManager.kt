@@ -39,6 +39,7 @@ class ProxyManager(
     private var activeMaterialized: MaterializedFiles? = null
     private var refreshJob: Job? = null
     private var configReloadJob: Job? = null
+    private var verifyJob: Job? = null
     private var activeTrojanConfig: TrojanConfig? = null
     private var lastAppliedConfig: String? = null
 
@@ -47,7 +48,6 @@ class ProxyManager(
         _statusMessage.value = "در حال اتصال به روتر ابری..."
         activeTrojanConfig = trojanConfig
 
-        var healthJob: Deferred<Boolean>? = null
         try {
             _statusMessage.value = "در حال راه‌اندازی روتر ابری..."
 
@@ -76,14 +76,11 @@ class ProxyManager(
                     "${domainStore.getUdpAllow().size} udp allow entries"
             )
 
-            // The plain TLS probe cannot prove mTLS accepts our client
-            // certificate (the server deliberately allows cert-less
-            // handshakes to reach camouflage). Skip it for locked configs;
-            // sing-box readiness plus the first proxied request is the probe.
-            if (!locked) {
-                healthJob = scope.async { TunnelHealthChecker.check(trojanConfig) }
-            }
-
+            // The server probe is a diagnostic, never a gate: it runs through
+            // the tunnel after CONNECTED (see startTunnelVerification). A
+            // direct TLS handshake to server:port was used here up to 4.0.5
+            // and its failure tore down a healthy tunnel on networks that
+            // reset naked handshakes (ticket 00722866).
             val coreStarted = activeCore.start(configJson, socksPort)
             if (!coreStarted) {
                 throw ProxyStartException(
@@ -97,13 +94,6 @@ class ProxyManager(
                 throw ProxyStartException("tun2socks failed to start")
             }
 
-            if (!locked) {
-                _statusMessage.value = "در حال بررسی اتصال..."
-                if (healthJob?.await() != true) {
-                    throw ProxyStartException("health check failed")
-                }
-            }
-
             lastAppliedConfig = configJson
             _proxyState.value = ProxyState.CONNECTED
             _statusMessage.value = connectedMessage()
@@ -112,17 +102,14 @@ class ProxyManager(
 
             startPeriodicRefresh()
             startConfigObserver()
+            startTunnelVerification(socksPort)
         } catch (e: CancellationException) {
-            healthJob?.cancel()
             stop()
             throw e
         } catch (e: Exception) {
-            healthJob?.cancel()
             stop()
             _proxyState.value = ProxyState.DISCONNECTED
             _statusMessage.value = when {
-                e.message?.contains("health", ignoreCase = true) == true ->
-                    "سرور روتر ابری در دسترس نیست"
                 e.message?.contains("tun2socks", ignoreCase = true) == true ->
                     "راه‌اندازی تونل ناموفق بود"
                 e.message?.contains("identity", ignoreCase = true) == true ->
@@ -138,6 +125,8 @@ class ProxyManager(
         refreshJob = null
         configReloadJob?.cancel()
         configReloadJob = null
+        verifyJob?.cancel()
+        verifyJob = null
 
         try {
             activeCore.stop()
@@ -278,6 +267,45 @@ class ProxyManager(
         }
     }
 
+    /**
+     * Verifies the freshly established tunnel through its own SOCKS inbound,
+     * off the critical path. The tunnel keeps running whatever the outcome; a
+     * failure only downgrades the status hint so support can see it.
+     */
+    private fun startTunnelVerification(socksPort: Int) {
+        verifyJob?.cancel()
+        verifyJob = scope.launch {
+            val candidates = domainStore.getDomains()
+                .map { it.trim() }
+                .filter { TunnelHealthChecker.isProbeHost(it) }
+            if (candidates.isEmpty()) {
+                // The whitelist is still empty on a first run; the hourly
+                // refresh fills it and the next connection probes normally.
+                Log.i(TAG, "Tunnel verification skipped: whitelist is empty")
+                return@launch
+            }
+
+            var result = TunnelHealthChecker.checkThroughTunnel(socksPort, candidates)
+            if (!result.ok && isActive) {
+                // A single retry absorbs a slow first TLS setup / a busy host.
+                delay(VERIFY_RETRY_DELAY_MS)
+                result = TunnelHealthChecker.checkThroughTunnel(socksPort, candidates)
+            }
+
+            if (result.ok) {
+                Log.i(TAG, "Tunnel verified through ${result.detail}")
+                if (_proxyState.value == ProxyState.CONNECTED) {
+                    _statusMessage.value = connectedMessage()
+                }
+            } else {
+                Log.w(TAG, "Tunnel verification failed: ${result.detail}")
+                if (_proxyState.value == ProxyState.CONNECTED) {
+                    _statusMessage.value = "متصل • بررسی مسیر ناموفق"
+                }
+            }
+        }
+    }
+
     private fun connectedMessage(): String =
         "متصل • ${domainStore.getDomainCount()} دامنه"
 
@@ -322,6 +350,7 @@ class ProxyManager(
         private const val TAG = "ProxyManager"
         private const val INITIAL_REFRESH_DELAY = 3_000L
         private const val CONFIG_RELOAD_DEBOUNCE_MS = 350L
+        private const val VERIFY_RETRY_DELAY_MS = 4_000L
         private val REFRESH_INTERVAL = 60 * 60 * 1000L
 
         private val _proxyState = MutableStateFlow(ProxyState.DISCONNECTED)
