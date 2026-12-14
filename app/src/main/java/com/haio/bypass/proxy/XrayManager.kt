@@ -8,6 +8,7 @@ import android.os.ParcelFileDescriptor
 import android.system.Os
 import android.system.OsConstants
 import android.util.Log
+import com.haio.bypass.BuildConfig
 import kotlinx.coroutines.*
 import java.io.BufferedReader
 import java.io.File
@@ -26,8 +27,27 @@ class XrayManager(private val context: Context, private val vpnService: VpnServi
     private var intentionalStop = false
     private var currentSocksPort: Int = 10808
 
+    // The work directory is versioned on purpose: the extractors below reuse
+    // a cached binary when its SIZE matches the asset, and a rebuilt core can
+    // keep the exact same byte size while its content changes (tun_wrapper
+    // was 1,900,838 B in both 4.0.6 and 4.0.7 with different content), so an
+    // in-place update silently kept running the old binary — ticket
+    // 00722866 stayed broken on 4.0.7 for exactly this reason. A new
+    // versionCode means a fresh directory and a fresh extraction.
+    private val workDirName = "xray_v${BuildConfig.VERSION_CODE}"
     private val workDir: File by lazy {
-        File(context.codeCacheDir, "xray").also { it.mkdirs() }
+        File(context.codeCacheDir, workDirName).also { dir ->
+            dir.mkdirs()
+            runCatching {
+                context.codeCacheDir.listFiles()?.forEach { sibling ->
+                    if (sibling.isDirectory && sibling.name.startsWith("xray") &&
+                        sibling.name != workDirName
+                    ) {
+                        sibling.deleteRecursively()
+                    }
+                }
+            }
+        }
     }
     private val configFile: File by lazy { File(workDir, "config.json") }
 

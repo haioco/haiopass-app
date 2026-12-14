@@ -8,6 +8,7 @@ import android.os.ParcelFileDescriptor
 import android.system.Os
 import android.system.OsConstants
 import android.util.Log
+import com.haio.bypass.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -26,7 +27,9 @@ import java.security.MessageDigest
  * sing-box 1.14.4 core for device-locked HaioGate credentials.
  *
  * The binary is shipped as `assets/sing_box_<abi>` ([NativeAbi]) and extracted to
- * `codeCacheDir/singbox` (0700) before launch, exactly like Xray. sing-box
+ * `codeCacheDir/singbox_v<versionCode>` (0700) before launch, exactly like Xray
+ * (the versioned directory prevents a same-size rebuilt core from being
+ * shadowed by the cached copy after an update — see [XrayManager]). sing-box
  * exposes a local SOCKS inbound; tun2socks is started with the same wrapper
  * and FD-passing path used by [XrayManager].
  *
@@ -49,10 +52,21 @@ class SingBoxManager(
     private var intentionalStop = false
     private var currentSocksPort: Int = 10808
 
+    // Versioned like XrayManager's directory: see the comment there.
+    private val workDirName = "singbox_v${BuildConfig.VERSION_CODE}"
     private val workDir: File by lazy {
-        File(context.codeCacheDir, "singbox").also {
+        File(context.codeCacheDir, workDirName).also {
             it.mkdirs()
             runCatching { Os.chmod(it.absolutePath, OsConstants.S_IRWXU) }
+            runCatching {
+                context.codeCacheDir.listFiles()?.forEach { sibling ->
+                    if (sibling.isDirectory && sibling.name.startsWith("singbox") &&
+                        sibling.name != workDirName
+                    ) {
+                        sibling.deleteRecursively()
+                    }
+                }
+            }
         }
     }
     private val configFile: File by lazy { File(workDir, "config.json") }
