@@ -21,8 +21,8 @@ android {
         applicationId = "com.haio.bypass"
         minSdk = 24
         targetSdk = 34
-        versionCode = 19
-        versionName = "4.0.6"
+        versionCode = 20
+        versionName = "4.0.7"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

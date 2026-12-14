@@ -4,6 +4,7 @@ import (
 	"log"
 	"os"
 	"runtime"
+	"strings"
 	"syscall"
 
 	"golang.org/x/sys/unix"
@@ -13,7 +14,7 @@ import (
 // binary gets its own process image. 64-bit Android uses linker64 (APEX on
 // Android 10+, /system/bin on Android 9), 32-bit Android uses /system/bin/linker.
 func getLinkerPath() string {
-	if runtime.GOARCH == "arm64" {
+	if runtime.GOARCH == "arm64" || runtime.GOARCH == "amd64" {
 		apex := "/apex/com.android.runtime/bin/linker64"
 		system := "/system/bin/linker64"
 		if _, err := os.Stat(apex); err == nil {
@@ -24,14 +25,34 @@ func getLinkerPath() string {
 	return "/system/bin/linker"
 }
 
+// parseArgs splits the wrapper's argv into (socket name, tun2socks path,
+// tun2socks args). The app execs us as
+//
+//	linker64 <wrapper> <socket-name> <tun2socks-path> [args...]
+//
+// but whether the linker keeps itself in argv[0] varies by Android build:
+// AOSP images drop it, so os.Args becomes [wrapper, socket, path, ...] and
+// the socket name lands at argv[1]. The tun2socks path is always an absolute
+// path while the socket name never is, which is how the shift is detected.
+// (Pre-4.0.7 this read os.Args[2]/os.Args[3] unconditionally and dialled a
+// socket named after the tun2socks path on affected builds — the tunnel
+// died in about a second: ticket 00722866.)
+func parseArgs(args []string) (string, string, []string, bool) {
+	base := 1
+	if len(args) > 2 && strings.HasPrefix(args[1], "/") {
+		base = 2
+	}
+	if len(args) < base+2 {
+		return "", "", nil, false
+	}
+	return args[base], args[base+1], args[base+1:], true
+}
+
 func main() {
-	if len(os.Args) < 4 {
+	socketName, tun2socksPath, tun2socksArgs, ok := parseArgs(os.Args)
+	if !ok {
 		log.Fatalf("Usage: %s <socket-name> <tun2socks-path> [tun2socks-args...]\n", os.Args[0])
 	}
-
-	socketName := os.Args[2]
-	tun2socksPath := os.Args[3]
-	tun2socksArgs := os.Args[3:]
 
 	log.Printf("tun_wrapper: connecting to socket: %s", socketName)
 
