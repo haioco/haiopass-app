@@ -130,6 +130,7 @@ fun HaioBypassApp(
 
         val proxyState by ProxyManager.proxyState.collectAsState()
         val proxyStatusMessage by ProxyManager.statusMessage.collectAsState()
+        val lastError by ProxyManager.lastError.collectAsState()
 
         var subscriptionInfo by remember { mutableStateOf<SubscriptionInfo?>(null) }
         var isRefreshingSub by remember { mutableStateOf(false) }
@@ -230,12 +231,12 @@ fun HaioBypassApp(
             }
         }
 
-        val statusMessage by remember(proxyStatusMessage, proxyState) {
+        val statusMessage by remember(proxyStatusMessage, proxyState, lastError) {
             derivedStateOf {
                 when (proxyState) {
                     ProxyManager.ProxyState.CONNECTING -> "در حال اتصال..."
                     ProxyManager.ProxyState.CONNECTED -> proxyStatusMessage.ifEmpty { "متصل" }
-                    ProxyManager.ProxyState.DISCONNECTED -> "قطع شده"
+                    ProxyManager.ProxyState.DISCONNECTED -> lastError ?: "قطع شده"
                 }
             }
         }
@@ -253,9 +254,9 @@ fun HaioBypassApp(
         // later with a generic "proxy failed to start".
         LaunchedEffect(Unit) {
             if (!NativeAbi.isSupportedDevice) {
-                snackbarHostState.showSnackbar(
-                    "این نسخه با پردازندهٔ گوشی سازگار نیست؛ نسخهٔ مناسب را نصب کنید"
-                )
+                ProxyManager.resetState(clearError = false)
+                ProxyManager.recordFailure(NativeAbi.unsupportedMessage)
+                snackbarHostState.showSnackbar(NativeAbi.unsupportedMessage)
             }
         }
 
@@ -500,6 +501,7 @@ fun HaioBypassApp(
                     MainScreen(
                         config = config,
                         isVpnRunning = isVpnRunning,
+                        isConnecting = proxyState == ProxyManager.ProxyState.CONNECTING,
                         statusMessage = statusMessage,
                         domainCount = domainCount,
                         excludedCount = excludedCount.size,
@@ -510,7 +512,11 @@ fun HaioBypassApp(
                         onRefreshSub = { scope.launch { fetchSubscription() } },
                         onToggleVpn = { shouldStart ->
                             if (shouldStart) {
-                                if (container.configManager.getConfig().trojanConfig != null) {
+                                if (!NativeAbi.isSupportedDevice) {
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar(NativeAbi.unsupportedMessage)
+                                    }
+                                } else if (container.configManager.getConfig().trojanConfig != null) {
                                     requestVpnPermission { granted ->
                                         if (granted) {
                                             val serviceIntent = Intent(context, HaioVpnService::class.java)

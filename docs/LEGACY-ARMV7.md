@@ -5,37 +5,40 @@ the **Samsung Galaxy A5 2016 (SM-A510F, a5xelte)** ship a 32-bit userspace and
 stop at Android 7.0 (API 24), so they cannot run it. This document covers the
 second, 32-bit variant.
 
-## What differs from the default build
+## What differs between builds
 
-| Item | Default | Legacy |
-|------|---------|--------|
-| Gradle property | _(none)_ | `-Pabi=armeabi-v7a` |
-| `minSdk` | 24 (same APK) | 24 (same APK) |
-| Native cores (assets) | `*_arm64_v8a` | `*_armeabi_v7a` |
-| `BuildConfig.NATIVE_ABI` | `arm64-v8a` | `armeabi-v7a` |
-| Dynamic linker used by `tun_wrapper` | `linker64` | `/system/bin/linker` |
+| Item | Universal (default) | Per-ABI option |
+|------|---------------------|----------------|
+| Gradle property | _(none)_ or `-Pabi=universal` | `-Pabi=arm64-v8a` or `-Pabi=armeabi-v7a` |
+| `minSdk` | 24 | 24 |
+| Native cores (assets) | both `*_arm64_v8a` and `*_armeabi_v7a` | selected set only |
+| `BuildConfig.NATIVE_ABI` | `universal` | `arm64-v8a` / `armeabi-v7a` |
+| Runtime ABI choice | `Build.SUPPORTED_ABIS` (64-bit preferred, 32-bit fallback) | fixed, must match device |
+| Dynamic linker used by `tun_wrapper` | matching core (`linker64` / `/system/bin/linker`) | matching core |
 
-`minSdk` was lowered to 24 for both variants (core library desugaring covers
+`minSdk` was lowered to 24 for all variants (core library desugaring covers
 `java.time`, `ContextCompat.startForegroundService` covers API < 26, and
 `android.util.Base64` replaced `java.util.Base64`), so a 64-bit Android 7 device
-can also use the default APK.
+can also use the universal APK.
 
-The cores are **assets, not JNI libraries**, so the wrong variant still installs;
-`NativeAbi` therefore selects the suffix from `BuildConfig.NATIVE_ABI` (the APK's
-own ABIs) and not from `Build.SUPPORTED_ABIS`.
+The cores are **assets, not JNI libraries**, so any variant installs on any CPU
+architecture. The universal APK ships both ARM sets and selects the suffix at
+runtime from `Build.SUPPORTED_ABIS`; per-ABI APKs select their own suffix and
+show the incompatible-device message if that ABI is absent.
 
 ## Building
 
 ```bash
-./build.sh release armeabi-v7a    # legacy APK  -> app/build/outputs/apk/release/app-release-armeabi-v7a.apk
-./build.sh release               # default APK  -> .../app-release-arm64-v8a.apk
+./build.sh release               # universal APK -> app/build/outputs/apk/abi/universal/app-release-universal.apk
+./build.sh release armeabi-v7a   # 32-bit-only APK -> .../armeabi-v7a/app-release-armeabi-v7a.apk
+./build.sh release arm64-v8a     # 64-bit-only APK  -> .../arm64-v8a/app-release-arm64-v8a.apk
 ```
 
 `build.sh` also selects `app/src/native/<abi>` for the tun2socks ELF pre-patch
-(ELF32 and ELF64 program headers are both handled).
+(ELF32 and ELF64 program headers are both handled; universal patches both).
 
-Both APKs share `applicationId=com.haio.bypass`; the device gets whichever is
-sideloaded. Publish them as two assets on the same GitHub release.
+The default download is the universal APK. Per-ABI APKs remain available as
+smaller optional builds and share `applicationId=com.haio.bypass`.
 
 ## Core provenance (armv7)
 

@@ -9,6 +9,7 @@ import android.util.Log
 import androidx.core.app.ServiceCompat
 import com.haio.bypass.config.ConfigManager
 import com.haio.bypass.domain.DomainStore
+import com.haio.bypass.proxy.NativeAbi
 import com.haio.bypass.proxy.ProxyManager
 import kotlinx.coroutines.*
 
@@ -40,6 +41,15 @@ class HaioVpnService : VpnService() {
         if (isRunning) {
             Log.w(TAG, "VPN already running, ignoring duplicate startCommand")
             return START_STICKY
+        }
+
+        if (!NativeAbi.isSupportedDevice) {
+            Log.e(TAG, "No compatible native cores for this device (${Build.SUPPORTED_ABIS?.joinToString()})")
+            ProxyManager.resetState(clearError = false)
+            ProxyManager.recordFailure(NativeAbi.unsupportedMessage)
+            stopForegroundCompat()
+            stopSelf()
+            return START_NOT_STICKY
         }
 
         val configManager = ConfigManager(applicationContext)
@@ -79,13 +89,14 @@ class HaioVpnService : VpnService() {
                 proxyManager?.start(vpnFd, trojanConfig)
             } catch (e: ProxyManager.ProxyStartException) {
                 Log.e(TAG, "Proxy failed to start: ${e.message}")
-                safeTeardown()
+                safeTeardown(preserveError = true)
             } catch (t: Throwable) {
                 // Catch Throwable, not just Exception: missing API classes surface
                 // as NoClassDefFoundError on older Android versions and must not
                 // crash the app.
                 Log.e(TAG, "Unexpected error starting proxy", t)
-                safeTeardown()
+                ProxyManager.recordFailure("اتصال به روتر ابری برقرار نشد")
+                safeTeardown(preserveError = true)
             }
         }
 
@@ -93,9 +104,9 @@ class HaioVpnService : VpnService() {
     }
 
     /** Teardown that can never throw: a second failure here would kill the process. */
-    private fun safeTeardown() {
+    private fun safeTeardown(preserveError: Boolean) {
         try {
-            stopVpn()
+            stopVpn(preserveError = preserveError)
         } catch (t: Throwable) {
             Log.e(TAG, "Error while stopping VPN after failure", t)
         }
@@ -148,7 +159,7 @@ class HaioVpnService : VpnService() {
         }
     }
 
-    private fun stopVpn() {
+    private fun stopVpn(preserveError: Boolean = false) {
         if (isStopping) return
         isStopping = true
         isRunning = false
@@ -177,18 +188,20 @@ class HaioVpnService : VpnService() {
         }
 
         vpnInterface = null
-        ProxyManager.resetState()
+        ProxyManager.resetState(clearError = !preserveError)
     }
 
     override fun onDestroy() {
-        stopVpn()
+        // Preserve a startup error recorded just before safeTeardown(): onDestroy
+        // runs after stopSelf() and must not wipe the message the UI needs.
+        stopVpn(preserveError = true)
         stopForegroundCompat()
         scope.cancel()
         super.onDestroy()
     }
 
     override fun onRevoke() {
-        stopVpn()
+        stopVpn(preserveError = true)
         stopForegroundCompat()
         scope.cancel()
         super.onRevoke()

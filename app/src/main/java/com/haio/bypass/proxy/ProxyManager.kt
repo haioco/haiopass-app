@@ -44,6 +44,7 @@ class ProxyManager(
     private var lastAppliedConfig: String? = null
 
     suspend fun start(tunFd: Int, trojanConfig: TrojanConfig) {
+        _lastError.value = null
         _proxyState.value = ProxyState.CONNECTING
         _statusMessage.value = "در حال اتصال به روتر ابری..."
         activeTrojanConfig = trojanConfig
@@ -95,6 +96,7 @@ class ProxyManager(
             }
 
             lastAppliedConfig = configJson
+            _lastError.value = null
             _proxyState.value = ProxyState.CONNECTED
             _statusMessage.value = connectedMessage()
 
@@ -107,15 +109,17 @@ class ProxyManager(
             stop()
             throw e
         } catch (e: Exception) {
-            stop()
-            _proxyState.value = ProxyState.DISCONNECTED
-            _statusMessage.value = when {
+            val failureMessage = when {
                 e.message?.contains("tun2socks", ignoreCase = true) == true ->
                     "راه‌اندازی تونل ناموفق بود"
                 e.message?.contains("identity", ignoreCase = true) == true ->
                     "هویت دستگاه پیدا نشد؛ لطفاً دوباره ثبت دستگاه کنید"
                 else -> "اتصال به روتر ابری برقرار نشد"
             }
+            stop()
+            _proxyState.value = ProxyState.DISCONNECTED
+            _statusMessage.value = failureMessage
+            _lastError.value = failureMessage
             throw ProxyStartException(e.message ?: "unknown error")
         }
     }
@@ -261,6 +265,7 @@ class ProxyManager(
                             releaseIdentityFiles()
                             _proxyState.value = ProxyState.DISCONNECTED
                             _statusMessage.value = "خطا در اعمال تغییرات مسیر"
+                            _lastError.value = "خطا در اعمال تغییرات مسیر"
                         }
                     }
                 }
@@ -359,9 +364,17 @@ class ProxyManager(
         private val _statusMessage = MutableStateFlow("Disconnected")
         val statusMessage: StateFlow<String> = _statusMessage.asStateFlow()
 
-        fun resetState() {
+        private val _lastError = MutableStateFlow<String?>(null)
+        val lastError: StateFlow<String?> = _lastError.asStateFlow()
+
+        fun recordFailure(message: String) {
+            _lastError.value = message
+        }
+
+        fun resetState(clearError: Boolean = true) {
             _proxyState.value = ProxyState.DISCONNECTED
             _statusMessage.value = "Disconnected"
+            if (clearError) _lastError.value = null
         }
     }
 }

@@ -17,13 +17,14 @@ export SDK_ROOT="$ANDROID_HOME"
 export GRADLE_OPTS="${GRADLE_OPTS:--Xmx2048m -Dfile.encoding=UTF-8}"
 
 BUILD_TYPE="${1:-debug}"
-# Native ABI: arm64-v8a (default) or armeabi-v7a for the legacy 32-bit APK
-# that runs on Android 7 / 32-bit devices (e.g. Galaxy A5 2016).
-ABI="${2:-${HAIO_ABI:-arm64-v8a}}"
+# Native ABI: universal (default) packages both arm64-v8a and armeabi-v7a
+# cores; arm64-v8a or armeabi-v7a builds a smaller per-ABI APK.
+ABI="${2:-${HAIO_ABI:-universal}}"
 case "$ABI" in
-    arm64-v8a)   ABI_SUFFIX="arm64_v8a" ;;
-    armeabi-v7a) ABI_SUFFIX="armeabi_v7a" ;;
-    *) echo "ERROR: unsupported ABI '$ABI' (use arm64-v8a or armeabi-v7a)"; exit 1 ;;
+    universal)   ABI_SUFFIXES=("arm64_v8a" "armeabi_v7a") ;;
+    arm64-v8a)   ABI_SUFFIXES=("arm64_v8a") ;;
+    armeabi-v7a) ABI_SUFFIXES=("armeabi_v7a") ;;
+    *) echo "ERROR: unsupported ABI '$ABI' (use universal, arm64-v8a or armeabi-v7a)"; exit 1 ;;
 esac
 
 echo "========================================="
@@ -47,11 +48,14 @@ fi
 
 # Pre-patch tun2socks ELF header at build time (ET_EXEC -> ET_DYN, TLS alignment)
 # This avoids runtime patching on the device which triggers Android 14+ W^X enforcement.
-ASSETS_DIR="app/src/native/$ABI"
-TUN2SOCKS_SRC="$ASSETS_DIR/tun2socks_$ABI_SUFFIX"
-if [ -f "$TUN2SOCKS_SRC" ]; then
-    echo "Pre-patching tun2socks ELF header..."
-    python3 - "$TUN2SOCKS_SRC" <<'PYEOF'
+patch_tun2socks() {
+    local src="$1"
+    if [ ! -f "$src" ]; then
+        echo "WARNING: $(basename "$src") not found, skipping ELF pre-patch"
+        return
+    fi
+    echo "Pre-patching tun2socks ELF header: $src"
+    python3 - "$src" <<'PYEOF'
 import sys, struct
 
 path = sys.argv[1]
@@ -96,9 +100,14 @@ with open(path, "wb") as f:
     f.write(data)
 print("  ELF patching complete.")
 PYEOF
-else
-    echo "WARNING: tun2socks_$ABI_SUFFIX not found in assets, skipping ELF pre-patch"
-fi
+}
+for ABI_SUFFIX in "${ABI_SUFFIXES[@]}"; do
+    case "$ABI_SUFFIX" in
+        arm64_v8a)   ABI_DIR="arm64-v8a" ;;
+        armeabi_v7a) ABI_DIR="armeabi-v7a" ;;
+    esac
+    patch_tun2socks "app/src/native/$ABI_DIR/tun2socks_$ABI_SUFFIX"
+done
 
 # Build
 if [ "$BUILD_TYPE" = "release" ]; then

@@ -4,12 +4,26 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-// Native cores are per-ABI and huge, so they live under src/native/<abi> and only
-// the selected architecture is packaged. Default is the 64-bit build; pass
-// -Pabi=armeabi-v7a (or HAIO_ABI=armeabi-v7a to build.sh) for the legacy 32-bit
-// APK that supports Android 7 (API 24) devices such as the Galaxy A5 2016.
-val targetAbi: String = (findProperty("abi") as String?) ?: "arm64-v8a"
-val isLegacyAbi = targetAbi == "armeabi-v7a"
+// Native cores are per-ABI and huge, so they live under src/native/<abi>.
+// The default "universal" APK packages both arm64-v8a and armeabi-v7a cores
+// and NativeAbi picks the matching set at runtime, so one download works on
+// both 64-bit and 32-bit-only phones. Per-ABI APKs remain available via
+// -Pabi=arm64-v8a or -Pabi=armeabi-v7a for smaller builds.
+val targetAbi: String = (findProperty("abi") as String?) ?: "universal"
+val isUniversalAbi = targetAbi == "universal"
+val packagedNativeDirs: List<String> = if (isUniversalAbi) {
+    listOf("src/native/arm64-v8a", "src/native/armeabi-v7a")
+} else {
+    listOf("src/native/$targetAbi")
+}
+require(targetAbi == "universal" || targetAbi == "arm64-v8a" || targetAbi == "armeabi-v7a") {
+    "Unsupported -Pabi=$targetAbi (use universal, arm64-v8a or armeabi-v7a)"
+}
+val packagedAbiFilters: List<String> = if (isUniversalAbi) {
+    listOf("arm64-v8a", "armeabi-v7a")
+} else {
+    listOf(targetAbi)
+}
 
 android {
     namespace = "com.haio.bypass"
@@ -21,15 +35,15 @@ android {
         applicationId = "com.haio.bypass"
         minSdk = 24
         targetSdk = 34
-        versionCode = 21
-        versionName = "4.0.8"
+        versionCode = 22
+        versionName = "4.0.9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
         }
         ndk {
-            abiFilters += targetAbi
+            abiFilters += packagedAbiFilters
         }
         buildConfigField("String", "NATIVE_ABI", "\"$targetAbi\"")
 
@@ -42,8 +56,9 @@ android {
 
     sourceSets {
         getByName("main") {
-            // Only the selected architecture's cores are packaged (see targetAbi).
-            assets.srcDirs("src/native/$targetAbi")
+            // Universal packages both ARM core sets under their ABI-suffixed
+            // asset names; per-ABI builds package only the selected directory.
+            assets.srcDirs(packagedNativeDirs)
         }
     }
 

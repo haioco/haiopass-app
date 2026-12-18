@@ -50,19 +50,23 @@ The build requires access to Google Maven (`dl.google.com/dl/android/maven2/`) a
 ## Quick Build
 
 ```bash
-./build.sh           # debug build
-./build.sh release   # release build
+./build.sh                   # debug build (universal: arm64-v8a + armeabi-v7a)
+./build.sh release           # release build (universal)
+./build.sh release armeabi-v7a   # optional smaller 32-bit-only APK
+./build.sh release arm64-v8a     # optional smaller 64-bit-only APK
 ```
 
 The script:
 1. Verifies Android SDK Platform 34 and Build-Tools 34.0.0 are installed
-2. Runs Gradle with `--no-daemon`
-3. Outputs the APK path on success
+2. Pre-patches tun2socks for every packaged ABI
+3. Runs Gradle with `--no-daemon`
+4. Copies the APK to the per-ABI output path
 
 **Output:**
 ```
 app/build/outputs/apk/debug/app-debug.apk
 app/build/outputs/apk/release/app-release.apk
+app/build/outputs/apk/abi/universal/app-release-universal.apk
 ```
 
 ## Manual Build
@@ -113,23 +117,26 @@ HaioBypass-android/
 │   │   │   └── ui/                   # Compose UI screens + theme
 │   │   └── res/
 │   └── src/native/                   # per-ABI cores, packaged as assets
-│       ├── arm64-v8a/                # default APK (arm64-v8a)
+│       ├── arm64-v8a/                # 64-bit cores (arm64_v8a asset suffix)
 │       │   ├── xray_arm64_v8a
 │       │   ├── tun2socks_arm64_v8a
 │       │   ├── tun_wrapper_arm64_v8a
 │       │   └── sing_box_arm64_v8a
-│       └── armeabi-v7a/              # legacy APK (-Pabi=armeabi-v7a)
+│       └── armeabi-v7a/              # 32-bit cores (armeabi_v7a asset suffix)
 │           ├── xray_armeabi_v7a
 │           ├── tun2socks_armeabi_v7a
 │           ├── tun_wrapper_armeabi_v7a
 │           └── sing_box_armeabi_v7a
 ```
 
-## Legacy 32-bit / Android 7 build
+## Universal and per-ABI builds
 
-`./build.sh release armeabi-v7a` builds the second variant that runs on 32-bit
-Android 7 devices (Galaxy A5 2016 and similar). See `docs/LEGACY-ARMV7.md` for
-the ABI switch, core provenance and cloud-test limits.
+The default build packages both ARM core sets and `NativeAbi` selects the
+matching assets at runtime from `Build.SUPPORTED_ABIS` (64-bit preferred,
+32-bit for 32-bit-only firmware). `./build.sh release armeabi-v7a` or
+`./build.sh release arm64-v8a` still produces smaller per-ABI APKs. See
+`docs/LEGACY-ARMV7.md` for the ABI switch, core provenance and cloud-test
+limits.
 
 ## Troubleshooting
 

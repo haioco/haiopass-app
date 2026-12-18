@@ -12,21 +12,25 @@ import java.io.File
  * therefore does not filter them per ABI, so the app has to pick the matching
  * asset and the matching dynamic linker itself.
  *
- * The legacy variant ships `armeabi_v7a` assets for 32-bit Android 7 devices;
- * the default variant ships `arm64_v8a`.
+ * The default universal APK ships both `arm64_v8a` and `armeabi_v7a` asset sets
+ * and selects at runtime from `Build.SUPPORTED_ABIS` (64-bit preferred, 32-bit
+ * for 32-bit-only firmware). Per-ABI APKs are still available for smaller
+ * builds; they only accept their own ABI.
  */
 internal object NativeAbi {
 
-    /**
-     * Suffix of the cores packaged in THIS APK, not of the device: the binaries
-     * are assets, so Android installs either variant on any device. Selecting by
-     * device would look for assets the APK does not contain when the wrong
-     * variant is sideloaded.
-     */
-    val assetSuffix: String =
-        if (BuildConfig.NATIVE_ABI == "armeabi-v7a") "armeabi_v7a" else "arm64_v8a"
+    val unsupportedMessage = "این نسخه با پردازندهٔ گوشی سازگار نیست؛ نسخهٔ مناسب را نصب کنید"
 
-    val is64Bit: Boolean = assetSuffix == "arm64_v8a"
+    private val supportedAbis: List<String> =
+        Build.SUPPORTED_ABIS?.toList().orEmpty()
+
+    private val resolvedSuffix: String? =
+        AbiResolver.resolveAssetSuffix(BuildConfig.NATIVE_ABI, supportedAbis)
+
+    val assetSuffix: String =
+        resolvedSuffix ?: AbiResolver.defaultAssetSuffix(BuildConfig.NATIVE_ABI)
+
+    val is64Bit: Boolean = assetSuffix == AbiResolver.SUFFIX_ARM64
 
     fun asset(baseName: String): String = "${baseName}_$assetSuffix"
 
@@ -40,12 +44,8 @@ internal object NativeAbi {
         firstExisting("/system/bin/linker")
     }
 
-    /** False when this APK's cores cannot run on the device (wrong variant installed). */
-    val isSupportedDevice: Boolean =
-        supports(if (is64Bit) "arm64-v8a" else "armeabi-v7a")
-
-    private fun supports(abi: String): Boolean =
-        Build.SUPPORTED_ABIS?.contains(abi) == true
+    /** False when no packaged core can run on this device (wrong variant or non-ARM CPU). */
+    val isSupportedDevice: Boolean = resolvedSuffix != null
 
     private fun firstExisting(vararg candidates: String): String =
         candidates.firstOrNull { File(it).exists() } ?: candidates.last()

@@ -40,6 +40,7 @@ import com.haio.bypass.ui.util.trafficProgressColor
 fun MainScreen(
     config: AppConfig,
     isVpnRunning: Boolean,
+    isConnecting: Boolean = false,
     statusMessage: String,
     domainCount: Int,
     excludedCount: Int = 0,
@@ -57,8 +58,13 @@ fun MainScreen(
     onLoginClick: () -> Unit = {}
 ) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        val isConnecting = statusMessage.contains("اتصال", ignoreCase = true) ||
-                statusMessage.contains("Connecting", ignoreCase = true)
+        val isConnected = isVpnRunning && !isConnecting
+        val disconnectedError = if (
+            !isVpnRunning && !isConnecting &&
+            statusMessage.isNotBlank() &&
+            statusMessage != "قطع شده" &&
+            statusMessage != "Disconnected"
+        ) statusMessage else null
 
         Box(
             modifier = Modifier.fillMaxSize()
@@ -77,7 +83,7 @@ fun MainScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     ProxyToggle(
-                        isActive = isVpnRunning,
+                        isActive = isConnected,
                         isConnecting = isConnecting,
                         onClick = { onToggleVpn(!isVpnRunning) }
                     )
@@ -114,7 +120,7 @@ fun MainScreen(
                                     Icon(
                                         imageVector = Icons.Default.Shield,
                                         contentDescription = null,
-                                        tint = if (isVpnRunning) Connected
+                                        tint = if (isConnected) Connected
                                         else if (isConnecting) Connecting
                                         else Disconnected,
                                         modifier = Modifier.size(22.dp)
@@ -127,12 +133,12 @@ fun MainScreen(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                         Text(
-                                            text = if (isVpnRunning) "متصل"
+                                            text = if (isConnected) "متصل"
                                             else if (isConnecting) "در حال اتصال"
                                             else "قطع شده",
                                             fontSize = 17.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (isVpnRunning) Connected
+                                            color = if (isConnected) Connected
                                             else if (isConnecting) Connecting
                                             else Disconnected
                                         )
@@ -152,6 +158,33 @@ fun MainScreen(
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(20.dp)
                                     )
+                                }
+                            }
+
+                            disconnectedError?.let { error ->
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            Icons.Default.ErrorOutline,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = error,
+                                            fontSize = 13.sp,
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    }
                                 }
                             }
                         }
